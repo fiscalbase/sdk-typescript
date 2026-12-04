@@ -1,6 +1,6 @@
 {
   "name": "fiscalbase",
-  "version": "0.1.0-alpha.0",
+  "version": "1.0.0",
   "description": "TypeScript client for the public Fiscalbase API",
   "type": "module",
   "license": "Apache-2.0",
@@ -41,7 +41,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "next"
+    "tag": "latest"
   },
   "homepage": "https://fiscalbase.io/api-facturacion-electronica-sri-ecuador"
 }

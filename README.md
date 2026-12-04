@@ -4,19 +4,38 @@
 
 # Fiscalbase para TypeScript
 
-Emite facturas electrónicas de Ecuador desde tu servidor. Previsualiza una venta sin numerarla, emítela con una clave de idempotencia y descarga el XML y el PDF cuando el SRI la autorice.
+Consulta a un contribuyente por RUC o cédula desde tu servidor. Con el mismo SDK puedes emitir la factura del pedido, seguir la autorización del SRI y descargar el XML y el PDF.
 
-[API de Fiscalbase](https://fiscalbase.io/api-facturacion-electronica-sri-ecuador) · [Probar en Sandbox](https://fiscalbase.io/sandbox-sri#simular) · [Referencia](https://docs.fiscalbase.io/reference) · [In English](#in-english)
+[Consultar un contribuyente](#consulta-un-contribuyente-por-ruc-o-cédula) · [Emitir una factura](#emite-tu-primera-factura-en-sandbox) · [Referencia](https://docs.fiscalbase.io/reference) · [In English](#in-english)
 
 ## Instalación
 
-La versión alfa requiere Node.js 22.14 o posterior. Para instalarla de forma explícita:
+Necesita Node.js 22.14 o posterior. Instálalo en el proyecto que hace las peticiones al servidor:
 
 ```bash
-npm install fiscalbase@next
+npm install fiscalbase
 ```
 
-El módulo se importa como `fiscalbase`. Guarda tu clave en la variable de entorno `FISCALBASE_API_KEY` del servidor. Para este ejemplo, usa una clave de Sandbox: la factura de prueba no llega al SRI.
+Guarda tu clave en la variable de entorno `FISCALBASE_API_KEY` del servidor. Los ejemplos usan [Sandbox](https://sandbox.fiscalbase.io/sign-up).
+
+## Consulta un contribuyente por RUC o cédula
+
+Completa la ficha del comprador antes de facturar. La consulta es de solo lectura: no crea un contacto ni emite un comprobante. Pruébala con el RUC ficticio de Sandbox:
+
+```typescript
+import { Fiscalbase } from 'fiscalbase';
+
+const key = process.env.FISCALBASE_API_KEY;
+if (!key?.startsWith('fb_sandbox_')) throw new Error('Usa una clave de Sandbox');
+const fiscalbase = new Fiscalbase(key);
+
+const { data, error } = await fiscalbase.taxpayers.lookup('1790012345001');
+if (error) throw new Error(error.title);
+console.log(data.name);                 // CLIENTE FISCALBASE S.A.
+console.log(data.registration?.status); // ACTIVO
+```
+
+Con un **RUC**, `name` es la razón social y `registration` incluye régimen, estado y establecimientos. Con una **cédula**, `name` es el nombre del titular y `registration` puede ser `null` si no tiene RUC. Si el SRI no conoce la identificación, la API devuelve `404`. Las consultas al registro se guardan durante 24 horas; `stale: true` indica que el SRI no respondió y se devolvió una consulta anterior. [Campos y respuestas del endpoint](https://docs.fiscalbase.io/reference/catalog-and-contacts#consultar-un-ruc-o-una-cédula).
 
 ## Emite tu primera factura en Sandbox
 
@@ -53,6 +72,7 @@ La primera emisión responde `201`. Si pierdes la respuesta, repite **la misma s
 
 | Acción | Método |
 | --- | --- |
+| Buscar a un contribuyente por RUC o cédula | `taxpayers.lookup(identificacion)` |
 | Comprobar a qué negocio y ambiente pertenece la clave | `account.me()` |
 | Revisar la factura antes de emitir | `invoices.preview(venta)` |
 | Emitirla una vez por pedido | `invoices.create(venta, opciones)` |
@@ -139,4 +159,4 @@ Verifica el cuerpo original antes de parsearlo. El ayudante comprueba la firma, 
 
 ## In English
 
-Fiscalbase’s TypeScript SDK lets a server preview and issue Ecuadorian electronic invoices. Start with a Sandbox key. Keep one idempotency key per order: an identical retry returns the original invoice. Creation is not tax authorization; wait for a verified `invoice.authorized` event before delivering the files. Install the prerelease with `npm install fiscalbase@next`. The public interface may change before the stable release.
+Use `taxpayers.lookup(id)` on your server to look up an Ecuadorian taxpayer by RUC or cédula without issuing an invoice. To try it in Sandbox, use the fictional RUC `1790012345001`. When you are ready to invoice an order, preview it and issue it with one stable idempotency key. Creation is not tax authorization; wait for a verified `invoice.authorized` event before delivering the files. Install the SDK with `npm install fiscalbase`.

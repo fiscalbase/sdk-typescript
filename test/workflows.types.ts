@@ -37,3 +37,9 @@ if (result.known) {
 c.quotes.create({ document: sale, valid_until: "2026-12-15" });
 // @ts-expect-error Invoice metadata goes beside the quote document, not inside it.
 c.quotes.update("id", { document: { ...sale, metadata: { deal: "A" } } });
+const taxpayer = await c.taxpayers.lookup("1790012345001");
+if (taxpayer.data) {
+  const name: string = taxpayer.data.name;
+  const status: string | undefined = taxpayer.data.registration?.status;
+  void [name, status];
+}
