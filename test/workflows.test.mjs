@@ -195,3 +195,34 @@ test("keeps a reconciliation scan on the original filters after the caller mutat
   assert.equal(sent[1].get("status"), "authorized");
   assert.equal(sent[1].get("metadata[deal]"), "A");
 });
+
+test("lookup preserves leading zeroes, uses the Sandbox key and surfaces missing taxpayers", async () => {
+  const calls = [];
+  const sdk = new Fiscalbase(key, {
+    fetch: async (req) => {
+      calls.push(new URL(req.url).pathname);
+      assert.equal(req.method, "GET");
+      assert.equal(req.headers.get("Authorization"), `Bearer ${key}`);
+      assert.equal(new URL(req.url).hostname, "api-sandbox.fiscalbase.io");
+      if (calls.length === 1)
+        return Response.json({
+          object: "taxpayer",
+          identification: "0123456789",
+          identification_type: "cedula",
+          name: "Ejemplo",
+          ruc: null,
+          registration: null,
+          stale: false,
+        });
+      return Response.json(
+        { type: "not_found", code: "taxpayer_not_found", status: 404, title: "Not found" },
+        { status: 404 },
+      );
+    },
+  });
+  const found = await sdk.taxpayers.lookup("0123456789");
+  assert.equal(found.data.registration, null);
+  const missing = await sdk.taxpayers.lookup("1790012345001");
+  assert.equal(missing.error.code, "taxpayer_not_found");
+  assert.deepEqual(calls, ["/v1/ec/taxpayers/0123456789", "/v1/ec/taxpayers/1790012345001"]);
+});

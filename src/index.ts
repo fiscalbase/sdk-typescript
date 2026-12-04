@@ -115,6 +115,16 @@ export class Fiscalbase {
     me: (options: { signal?: AbortSignal } = {}) => this.api.GET("/v1/me", options).then(result),
   };
 
+  readonly taxpayers = {
+    lookup: (identification: string, options: ReadOptions = {}) =>
+      this.api
+        .GET("/v1/ec/taxpayers/{identification}", {
+          params: { path: { identification } },
+          signal: options.signal,
+        })
+        .then(result),
+  };
+
   readonly invoices = {
     preview: (body: components["schemas"]["CreateInvoice"], opts: PreviewOptions = {}) =>
       this.api
