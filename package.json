@@ -1,0 +1,38 @@
+{
+  "name": "fiscalbase",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript client for the public Fiscalbase API",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fiscalbase/sdk-typescript.git"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "generate": "openapi-typescript spec/openapi.json --default-non-nullable=false -o src/contract.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check:contract": "npm run generate && git diff --exit-code -- src/contract.ts",
+    "check:example": "tsc --strict --target es2022 --module nodenext --skipLibCheck --noEmit test/doc-check.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
