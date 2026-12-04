@@ -47,3 +47,13 @@ test("rejects modified bytes, expired timestamps and a mismatched signed event I
     assert.throws(() => verifyWebhook(bad.body, bad.headers, secret));
   }
 });
+
+test('verifies the published signature vector at its delivery time', async (t) => {
+  const { readFile } = await import('node:fs/promises');
+  const f = JSON.parse(await readFile(new URL('./fixtures/signed-delivery.json', import.meta.url), 'utf8'));
+  t.mock.timers.enable({apis:['Date'], now:Date.parse(f.deliveredAt)});
+  const delivery = verifyWebhook(f.rawBody,f.headers,f.testSecret);
+  assert.equal(delivery.known,true);
+  assert.equal(delivery.event.type,'stock_level.ran_out');
+  assert.equal(delivery.event.data.on_hand,'0');
+});
