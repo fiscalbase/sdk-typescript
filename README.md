@@ -10,17 +10,13 @@ Emite facturas electrónicas de Ecuador desde tu servidor. Previsualiza una vent
 
 ## Instalación
 
-Este SDK es un prototipo público para Node.js 22.14 o posterior. Todavía no está publicado en npm. Para probarlo, crea un paquete local:
+La versión alfa requiere Node.js 22.14 o posterior. Para instalarla de forma explícita:
 
 ```bash
-git clone https://github.com/fiscalbase/sdk-typescript.git
-cd sdk-typescript
-npm ci
-npm run build
-npm pack
+npm install fiscalbase@next
 ```
 
-Desde tu proyecto, ejecuta `npm install /ruta/al/fiscalbase-0.0.0.tgz`. El módulo se importa como `fiscalbase`. Guarda tu clave en la variable de entorno `FISCALBASE_API_KEY` del servidor. Para este ejemplo, usa una clave de Sandbox: la factura de prueba no llega al SRI.
+El módulo se importa como `fiscalbase`. Guarda tu clave en la variable de entorno `FISCALBASE_API_KEY` del servidor. Para este ejemplo, usa una clave de Sandbox: la factura de prueba no llega al SRI.
 
 ## Emite tu primera factura en Sandbox
 
@@ -143,4 +139,4 @@ Verifica el cuerpo original antes de parsearlo. El ayudante comprueba la firma, 
 
 ## In English
 
-Fiscalbase’s TypeScript SDK lets a server preview and issue Ecuadorian electronic invoices. Start with a Sandbox key. Keep one idempotency key per order: an identical retry returns the original invoice. Creation is not tax authorization; wait for a verified `invoice.authorized` event before delivering the files. The prototype is available from this repository as a local tarball, not yet on npm.
+Fiscalbase’s TypeScript SDK lets a server preview and issue Ecuadorian electronic invoices. Start with a Sandbox key. Keep one idempotency key per order: an identical retry returns the original invoice. Creation is not tax authorization; wait for a verified `invoice.authorized` event before delivering the files. Install the prerelease with `npm install fiscalbase@next`. The public interface may change before the stable release.
