@@ -10,7 +10,7 @@ interface UnrecognizedEvent {
   api_version: string;
   timestamp: string;
   data: unknown;
-  replay?: true;
+  replay?: unknown;
 }
 export type VerifiedEvent =
   | { known: true; event: KnownEvent }
@@ -50,14 +50,20 @@ export function verifyWebhook(
     !("timestamp" in event) ||
     typeof event.timestamp !== "string" ||
     !Number.isFinite(Date.parse(event.timestamp)) ||
-    !("data" in event) ||
-    event.data === null ||
-    typeof event.data !== "object" ||
-    Array.isArray(event.data)
+    !("data" in event)
   ) {
     throw new TypeError("Invalid Fiscalbase webhook envelope");
   }
-  if (event.api_version === "1" && known.has(event.type))
+  if (event.api_version === "1" && known.has(event.type)) {
+    if (
+      event.data === null ||
+      typeof event.data !== "object" ||
+      Array.isArray(event.data) ||
+      ("replay" in event && event.replay !== true)
+    ) {
+      throw new TypeError("Invalid Fiscalbase v1 webhook envelope");
+    }
     return { known: true, event: event as KnownEvent };
+  }
   return { known: false, event: event as UnrecognizedEvent };
 }

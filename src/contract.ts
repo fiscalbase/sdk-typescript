@@ -17946,6 +17946,13 @@ export interface components {
                 name: string;
                 value: string;
             }[];
+            establishment?: never;
+            emission_point?: never;
+            allow_negative_stock?: never;
+            collect_later?: never;
+            metadata?: never;
+            deliver_to?: never;
+            simulate?: never;
         };
     };
     responses: {

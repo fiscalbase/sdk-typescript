@@ -20,11 +20,26 @@ function isProblem(value: unknown): value is Problem {
   );
 }
 
-export function result<R extends WireResult>(answer: R): FiscalbaseResult<Data<R>> {
+export function result<R extends WireResult>(
+  answer: R,
+  allowNoContent = false,
+): FiscalbaseResult<Data<R>> {
   const { response } = answer;
   const requestId =
     response.headers.get("x-request-id") ??
     (isProblem(answer.error) ? (answer.error.request_id ?? null) : null);
+  if (response.ok && answer.data == null && !(allowNoContent && response.status === 204)) {
+    return {
+      error: {
+        type: "protocol_error",
+        title: "Expected a response body from Fiscalbase",
+        status: response.status,
+        ...(requestId && { request_id: requestId }),
+      },
+      response,
+      requestId,
+    };
+  }
   if (response.ok) return { data: answer.data as Data<R>, response, requestId };
   const error: Problem = isProblem(answer.error)
     ? answer.error

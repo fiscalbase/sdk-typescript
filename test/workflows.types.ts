@@ -33,3 +33,7 @@ if (result.known) {
   if (result.event.type === "quote.converted") result.event.data.invoice?.id;
   if (result.event.type === "credit_note.authorized") result.event.data.access_key;
 }
+// @ts-expect-error An invoice variable can include metadata and placement fields that quotes reject.
+c.quotes.create({ document: sale, valid_until: "2026-12-15" });
+// @ts-expect-error Invoice metadata goes beside the quote document, not inside it.
+c.quotes.update("id", { document: { ...sale, metadata: { deal: "A" } } });

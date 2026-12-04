@@ -9,10 +9,10 @@ function delivery(type, options = {}) {
   const event = {
     id: options.id ?? id,
     type,
-    api_version: "1",
+    api_version: options.version ?? "1",
     timestamp: new Date().toISOString(),
-    data: { id: "document", label: "Café" },
-    ...(options.replay && { replay: true }),
+    data: options.data ?? { id: "document", label: "Café" },
+    ...(options.replay !== undefined && { replay: options.replay }),
   };
   const body = JSON.stringify(event);
   const sig = createHmac("sha256", Buffer.from(secret.slice(6), "base64"))
@@ -48,12 +48,23 @@ test("rejects modified bytes, expired timestamps and a mismatched signed event I
   }
 });
 
-test('verifies the published signature vector at its delivery time', async (t) => {
-  const { readFile } = await import('node:fs/promises');
-  const f = JSON.parse(await readFile(new URL('./fixtures/signed-delivery.json', import.meta.url), 'utf8'));
-  t.mock.timers.enable({apis:['Date'], now:Date.parse(f.deliveredAt)});
-  const delivery = verifyWebhook(f.rawBody,f.headers,f.testSecret);
-  assert.equal(delivery.known,true);
-  assert.equal(delivery.event.type,'stock_level.ran_out');
-  assert.equal(delivery.event.data.on_hand,'0');
+test("verifies the published signature vector at its delivery time", async (t) => {
+  const { readFile } = await import("node:fs/promises");
+  const f = JSON.parse(
+    await readFile(new URL("./fixtures/signed-delivery.json", import.meta.url), "utf8"),
+  );
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(f.deliveredAt) });
+  const delivery = verifyWebhook(f.rawBody, f.headers, f.testSecret);
+  assert.equal(delivery.known, true);
+  assert.equal(delivery.event.type, "stock_level.ran_out");
+  assert.equal(delivery.event.data.on_hand, "0");
+});
+
+test("validates replay on known events and preserves unknown version data", () => {
+  const bad = delivery("invoice.authorized", { replay: "false" });
+  assert.throws(() => verifyWebhook(bad.body, bad.headers, secret));
+  const future = delivery("invoice.authorized", { version: "2", data: [1, 2] });
+  const v = verifyWebhook(future.body, future.headers, secret);
+  assert.equal(v.known, false);
+  assert.deepEqual(v.event.data, [1, 2]);
 });

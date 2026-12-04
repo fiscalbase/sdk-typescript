@@ -62,6 +62,11 @@ export function transport(origin: string, options: TransportOptions) {
       try {
         const input = i + 1 < attempts ? request.clone() : request;
         response = await send(new Request(input, { signal, redirect: "error" }));
+        // A keyed write can commit before its response stream breaks. Consume one branch
+        // inside the retry boundary; the parser gets the unchanged original Response.
+        if (response.ok && request.method === "POST" && i + 1 < attempts && response.body) {
+          await response.clone().arrayBuffer();
+        }
       } catch (error) {
         signal.throwIfAborted();
         if (i + 1 >= attempts || !(error instanceof TypeError)) throw error;

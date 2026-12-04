@@ -121,3 +121,77 @@ test("retry policy distinguishes pending conflicts, permanent conflicts, unsafe 
     clearTimeout(keepAlive);
   }
 });
+
+test("preserves explicitly empty routing headers for API validation", async () => {
+  const sent = [];
+  const sdk = new Fiscalbase(key, {
+    fetch: async (req) => {
+      sent.push(req.headers);
+      return Response.json({});
+    },
+  });
+  await sdk.creditNotes.preview({}, { emissionPoint: "" });
+  await sdk.creditNotes.create(
+    {},
+    { idempotencyKey: "refund", emissionPoint: "", draft: "", cashShift: "" },
+  );
+  await sdk.quotes.convert("q", {}, { idempotencyKey: "convert", emissionPoint: "" });
+  for (const h of sent) assert.equal(h.get("fiscalbase-emission-point"), "");
+  assert.equal(sent[1].get("fiscalbase-draft"), "");
+  assert.equal(sent[1].get("fiscalbase-cash-shift"), "");
+});
+test("empty creation returns a protocol error; no-content deletion succeeds", async () => {
+  const sdk = new Fiscalbase(key, {
+    fetch: async (req) =>
+      new Response(null, {
+        status: req.method === "DELETE" ? 204 : 201,
+        headers: { "Content-Length": "0", "x-request-id": "trace" },
+      }),
+  });
+  const r = await sdk.quotes.convert("q", {}, { idempotencyKey: "convert" });
+  assert.equal(r.error.type, "protocol_error");
+  assert.equal(r.response.status, 201);
+  assert.equal(r.requestId, "trace");
+  assert.equal((await sdk.quotes.delete("q")).error, undefined);
+});
+test("retries when the connection breaks during a keyed response body", async () => {
+  const sent = [];
+  const sdk = new Fiscalbase(key, {
+    fetch: async (req) => {
+      sent.push([req.url, await req.text(), req.headers.get("idempotency-key")]);
+      return sent.length === 1
+        ? new Response(
+            new ReadableStream({
+              start(c) {
+                c.error(new TypeError("terminated"));
+              },
+            }),
+            { status: 201 },
+          )
+        : Response.json({ id: "same" }, { status: 201 });
+    },
+  });
+  const r = await sdk.quotes.convert("q", {}, { idempotencyKey: "convert" });
+  assert.equal(r.data.id, "same");
+  assert.deepEqual(sent[0], sent[1]);
+});
+test("keeps a reconciliation scan on the original filters after the caller mutates them", async () => {
+  const sent = [];
+  const sdk = new Fiscalbase(key, {
+    fetch: async (req) => {
+      sent.push(new URL(req.url).searchParams);
+      return Response.json({
+        data: [{ id: sent.length }],
+        next_cursor: sent.length === 1 ? "next" : null,
+      });
+    },
+  });
+  const f = { status: ["authorized"], metadata: { deal: "A" } };
+  const iter = sdk.documents.iterate(f);
+  assert.equal((await iter.next()).value.id, 1);
+  f.status[0] = "pending";
+  f.metadata.deal = "B";
+  assert.equal((await iter.next()).value.id, 2);
+  assert.equal(sent[1].get("status"), "authorized");
+  assert.equal(sent[1].get("metadata[deal]"), "A");
+});

@@ -41,15 +41,20 @@ function issueHeaders(options: ConvertOptions) {
   return {
     ...commandHeaders(options.idempotencyKey),
     "idempotency-key": options.idempotencyKey,
-    ...(options.cashShift && { "fiscalbase-cash-shift": options.cashShift }),
-    ...(options.emissionPoint && { "Fiscalbase-Emission-Point": options.emissionPoint }),
+    ...(options.cashShift !== undefined && { "fiscalbase-cash-shift": options.cashShift }),
+    ...(options.emissionPoint !== undefined && {
+      "Fiscalbase-Emission-Point": options.emissionPoint,
+    }),
   };
 }
 
 function issuing(opts: IssueOptions) {
   return {
     params: {
-      header: { ...issueHeaders(opts), ...(opts.draft && { "fiscalbase-draft": opts.draft }) },
+      header: {
+        ...issueHeaders(opts),
+        ...(opts.draft !== undefined && { "fiscalbase-draft": opts.draft }),
+      },
       query: { preview_id: opts.previewId },
     },
     signal: opts.signal,
@@ -286,7 +291,7 @@ export class Fiscalbase {
     delete: (id: string, opts: ReadOptions = {}) =>
       this.api
         .DELETE("/v1/ec/quotes/{id}", { params: { path: { id } }, signal: opts.signal })
-        .then(result),
+        .then((answer) => result(answer, true)),
     send: (id: string, body: components["schemas"]["SendQuote"], opts: CommandOptions = {}) =>
       this.api
         .POST("/v1/ec/quotes/{id}/send", {
@@ -347,7 +352,8 @@ export class Fiscalbase {
   readonly documents = {
     list: (query: DocumentFilters = {}, opts: ReadOptions = {}) =>
       this.api.GET("/v1/ec/documents", { params: { query }, signal: opts.signal }).then(result),
-    iterate: (query?: DocumentFilters, opts?: ReadOptions) => this.iterateDocuments(query, opts),
+    iterate: (query?: DocumentFilters, opts?: ReadOptions) =>
+      this.iterateDocuments(structuredClone(query), opts),
     get: (id: string, options: { signal?: AbortSignal } = {}) =>
       this.api
         .GET("/v1/ec/documents/{id}", { params: { path: { id } }, signal: options.signal })

@@ -13,7 +13,7 @@ for (const field of [
   "deliver_to",
   "simulate",
 ])
-  delete quoteDocument.properties[field];
+  quoteDocument.properties[field] = false;
 delete quoteDocument.example;
 schemas.QuoteDocument = quoteDocument;
 for (const name of ["Quote", "CreateQuote", "UpdateQuote"])
