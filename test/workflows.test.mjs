@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Fiscalbase } from "../dist/index.js";
+const key = "fb_sandbox_fixture";
+const conflict = (code) =>
+  Response.json({ type: "conflict", status: 409, title: "Conflict", code }, { status: 409 });
+test("empty and text HTTP errors always return a structured refusal with original headers", async () => {
+  for (const [body, headers] of [
+    [null, { "content-length": "0" }],
+    ["temporarily unavailable", { "content-type": "text/plain" }],
+  ]) {
+    const sdk = new Fiscalbase(key, {
+      maxRetries: 0,
+      fetch: async () =>
+        new Response(body, { status: 503, headers: { ...headers, "x-request-id": "trace-1" } }),
+    });
+    const { error, data, response, requestId } = await sdk.documents.get("invoice-id");
+    assert.equal(data, undefined);
+    assert.equal(error.status, 503);
+    assert.equal(requestId, "trace-1");
+    assert.equal(response.headers.get("x-request-id"), requestId);
+  }
+});
+test("document iteration preserves opaque cursor, repeated filters and metadata keys across pages", async () => {
+  const cursors = [];
+  const sdk = new Fiscalbase(key, {
+    fetch: async (req) => {
+      const u = new URL(req.url);
+      assert.equal(u.searchParams.get("metadata[C++ &/ñ]"), "a+b");
+      assert.deepEqual(u.searchParams.getAll("status"), ["authorized", "pending"]);
+      assert.equal(u.searchParams.get("limit"), "1");
+      const cursor = u.searchParams.get("cursor");
+      cursors.push(cursor);
+      return Response.json({
+        object: "list",
+        data: [{ id: cursor ?? "first" }],
+        prev_cursor: null,
+        next_cursor: cursor ? null : "A+/==",
+      });
+    },
+  });
+  const filter = { limit: 1, status: ["authorized", "pending"], metadata: { "C++ &/ñ": "a+b" } };
+  const ids = [];
+  for await (const item of sdk.documents.iterate(filter)) ids.push(item.id);
+  assert.deepEqual(ids, ["first", "A+/=="]);
+  assert.deepEqual(cursors, [null, "A+/=="]);
+  cursors.length = 0;
+  for await (const _ of sdk.documents.iterate(filter)) break;
+  assert.equal(cursors.length, 1);
+});
+test("retries an ambiguous keyed credit or conversion with the identical body, URL and headers", async () => {
+  for (const operation of ["credit", "convert"]) {
+    const requests = [];
+    const sdk = new Fiscalbase(key, {
+      fetch: async (req) => {
+        requests.push([req.url, await req.text(), Object.fromEntries(req.headers)]);
+        if (requests.length === 1) throw new TypeError("response lost");
+        return Response.json({ id: "one" }, { status: 201 });
+      },
+    });
+    const options = { idempotencyKey: "order-7", emissionPoint: "002" };
+    const r =
+      operation === "credit"
+        ? await sdk.creditNotes.create(
+            {
+              modified_document: { document_id: "original" },
+              lines: [{ code: "item", quantity: "1" }],
+              reason: "Return",
+            },
+            { ...options, previewId: "a".repeat(64) },
+          )
+        : await sdk.quotes.convert("quote-id", {}, options);
+    assert.equal(r.response.status, 201);
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0], requests[1]);
+    assert.equal(new URL(requests[1][0]).searchParams.has("preview_id"), operation === "credit");
+  }
+});
+test("retry policy distinguishes pending conflicts, permanent conflicts, unsafe POSTs, cancellation, and long Retry-After", async () => {
+  for (const [code, expected] of [
+    ["idempotency_key_in_progress", 2],
+    ["idempotency_key_reused", 1],
+  ]) {
+    let calls = 0;
+    const sdk = new Fiscalbase(key, {
+      maxRetries: 1,
+      fetch: async () => {
+        calls++;
+        return conflict(code);
+      },
+    });
+    assert.equal((await sdk.quotes.convert("q", {}, { idempotencyKey: "same" })).error.code, code);
+    assert.equal(calls, expected);
+  }
+  let calls = 0;
+  const sdk = new Fiscalbase(key, {
+    fetch: async () => {
+      calls++;
+      return new Response(null, { status: 503, headers: { "retry-after": "99999" } });
+    },
+  });
+  assert.equal((await sdk.account.me()).error.status, 503);
+  assert.equal(calls, 1);
+  await sdk.quotes.create({});
+  assert.equal(calls, 2);
+  const abort = new AbortController();
+  abort.abort();
+  await assert.rejects(sdk.account.me({ signal: abort.signal }), { name: "AbortError" });
+  assert.equal(calls, 2);
+  const timeout = new Fiscalbase(key, {
+    timeoutMs: 5,
+    fetch: (req) =>
+      new Promise((_, reject) =>
+        req.signal.addEventListener("abort", () => reject(req.signal.reason), { once: true }),
+      ),
+  });
+  const keepAlive = setTimeout(() => {}, 100);
+  try {
+    await assert.rejects(timeout.account.me(), { name: "TimeoutError" });
+  } finally {
+    clearTimeout(keepAlive);
+  }
+});

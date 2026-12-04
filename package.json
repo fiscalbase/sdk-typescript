@@ -16,20 +16,25 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./webhooks": {
+      "types": "./dist/webhooks.d.ts",
+      "import": "./dist/webhooks.js"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "generate": "openapi-typescript spec/openapi.json --default-non-nullable=false -o src/contract.ts",
+    "generate": "node scripts/generate.mjs",
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs",
-    "check:contract": "npm run generate && git diff --exit-code -- src/contract.ts",
-    "check:example": "tsc --strict --target es2022 --module nodenext --skipLibCheck --noEmit test/doc-check.ts"
+    "check:contract": "npm run generate && git diff --exit-code -- src/contract.ts src/event-names.ts",
+    "check:example": "tsc --strict --target es2022 --module nodenext --skipLibCheck --noEmit test/doc-check.ts test/workflows.types.ts"
   },
   "dependencies": {
-    "openapi-fetch": "0.17.0"
+    "openapi-fetch": "0.17.0",
+    "standardwebhooks": "1.1.1"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",
