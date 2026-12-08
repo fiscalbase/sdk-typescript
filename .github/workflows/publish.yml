@@ -25,6 +25,7 @@ jobs:
       - run: npm run check:contract
       - run: npm run check:example
       - run: npm test
+      - run: npm run lint
       - run: npm audit --omit=dev
       - run: mkdir release && npm pack --pack-destination release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.0

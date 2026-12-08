@@ -17,5 +17,6 @@ jobs:
       - run: npm ci
       - run: npm run check:contract
       - run: npm test
+      - run: npm run lint
       - run: npm run check:example
       - run: npm pack --dry-run

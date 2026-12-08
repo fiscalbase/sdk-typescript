@@ -31,7 +31,9 @@ test('invoice retries use the caller’s key and preserve the response', async (
     assert.equal(result.response.status, 201);
     assert.deepEqual(result.data, invoice);
   }
-  for (const key of ['', ' ', 'x'.repeat(256)]) assert.throws(() => sdk.invoices.create(order, { idempotencyKey: key }));
+  for (const key of ['', ' ', 'x'.repeat(256)]) {
+    assert.throws(() => sdk.invoices.create(order, { idempotencyKey: key }));
+  }
   assert.throws(() => new Fiscalbase('not-an-api-key'));
 });
 

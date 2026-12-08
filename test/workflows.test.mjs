@@ -41,11 +41,15 @@ test("document iteration preserves opaque cursor, repeated filters and metadata 
   });
   const filter = { limit: 1, status: ["authorized", "pending"], metadata: { "C++ &/ñ": "a+b" } };
   const ids = [];
-  for await (const item of sdk.documents.iterate(filter)) ids.push(item.id);
+  for await (const item of sdk.documents.iterate(filter)) {
+    ids.push(item.id);
+  }
   assert.deepEqual(ids, ["first", "A+/=="]);
   assert.deepEqual(cursors, [null, "A+/=="]);
   cursors.length = 0;
-  for await (const _ of sdk.documents.iterate(filter)) break;
+  for await (const _ of sdk.documents.iterate(filter)) {
+    break;
+  }
   assert.equal(cursors.length, 1);
 });
 test("retries an ambiguous keyed credit or conversion with the identical body, URL and headers", async () => {
@@ -54,7 +58,9 @@ test("retries an ambiguous keyed credit or conversion with the identical body, U
     const sdk = new Fiscalbase(key, {
       fetch: async (req) => {
         requests.push([req.url, await req.text(), Object.fromEntries(req.headers)]);
-        if (requests.length === 1) throw new TypeError("response lost");
+        if (requests.length === 1) {
+          throw new TypeError("response lost");
+        }
         return Response.json({ id: "one" }, { status: 201 });
       },
     });
@@ -110,9 +116,9 @@ test("retry policy distinguishes pending conflicts, permanent conflicts, unsafe 
   const timeout = new Fiscalbase(key, {
     timeoutMs: 5,
     fetch: (req) =>
-      new Promise((_, reject) =>
-        req.signal.addEventListener("abort", () => reject(req.signal.reason), { once: true }),
-      ),
+      new Promise((_, reject) => {
+        req.signal.addEventListener("abort", () => reject(req.signal.reason), { once: true });
+      }),
   });
   const keepAlive = setTimeout(() => {}, 100);
   try {
@@ -136,7 +142,9 @@ test("preserves explicitly empty routing headers for API validation", async () =
     { idempotencyKey: "refund", emissionPoint: "", draft: "", cashShift: "" },
   );
   await sdk.quotes.convert("q", {}, { idempotencyKey: "convert", emissionPoint: "" });
-  for (const h of sent) assert.equal(h.get("fiscalbase-emission-point"), "");
+  for (const h of sent) {
+    assert.equal(h.get("fiscalbase-emission-point"), "");
+  }
   assert.equal(sent[1].get("fiscalbase-draft"), "");
   assert.equal(sent[1].get("fiscalbase-cash-shift"), "");
 });
@@ -204,7 +212,7 @@ test("lookup preserves leading zeroes, uses the Sandbox key and surfaces missing
       assert.equal(req.method, "GET");
       assert.equal(req.headers.get("Authorization"), `Bearer ${key}`);
       assert.equal(new URL(req.url).hostname, "api-sandbox.fiscalbase.io");
-      if (calls.length === 1)
+      if (calls.length === 1) {
         return Response.json({
           object: "taxpayer",
           identification: "0123456789",
@@ -214,6 +222,7 @@ test("lookup preserves leading zeroes, uses the Sandbox key and surfaces missing
           registration: null,
           stale: false,
         });
+      }
       return Response.json(
         { type: "not_found", code: "taxpayer_not_found", status: 404, title: "Not found" },
         { status: 404 },
