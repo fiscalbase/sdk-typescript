@@ -1,7 +1,10 @@
-import { Fiscalbase, type CreateInvoice } from '../src/index.js';
+import { Fiscalbase } from '../src/index.js';
+import type { CreateInvoice } from '../src/index.js';
 
 const key = 'fb_sandbox_doc' as string | undefined;
-if (!key?.startsWith('fb_sandbox_')) throw new Error('Usa una clave de Sandbox');
+if (!key?.startsWith('fb_sandbox_')) {
+  throw new Error('Usa una clave de Sandbox');
+}
 const fiscalbase = new Fiscalbase(key);
 
 const venta: CreateInvoice = {
@@ -14,11 +17,16 @@ const venta: CreateInvoice = {
 };
 
 const previa = await fiscalbase.invoices.preview(venta);
-if (previa.error) throw new Error(previa.error.title);
+if (previa.error) {
+  throw new Error(previa.error.title);
+}
 
 const { data, error, response } = await fiscalbase.invoices.create(venta, {
   idempotencyKey: 'pedido-1041', // Conserva esta clave con el pedido.
   previewId: previa.data.preview_id,
 });
-if (error) console.error(response.status, error);
-else console.log(data.id, data.status); // pending: aún no está autorizada.
+if (error) {
+  console.error(response.status, error);
+} else {
+  console.log(data.id, data.status); // pending: aún no está autorizada.
+}

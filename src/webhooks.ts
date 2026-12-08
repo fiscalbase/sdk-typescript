@@ -17,6 +17,24 @@ export type VerifiedEvent =
   | { known: false; event: UnrecognizedEvent };
 const known = new Set<string>(eventNames);
 
+function isEnvelope(event: unknown, webhookId: string | null): event is UnrecognizedEvent {
+  return (
+    typeof event === "object" &&
+    event !== null &&
+    "id" in event &&
+    typeof event.id === "string" &&
+    event.id === webhookId &&
+    "type" in event &&
+    typeof event.type === "string" &&
+    "api_version" in event &&
+    typeof event.api_version === "string" &&
+    "timestamp" in event &&
+    typeof event.timestamp === "string" &&
+    Number.isFinite(Date.parse(event.timestamp)) &&
+    "data" in event
+  );
+}
+
 /** Authenticate the exact request body before JSON parsing. Unknown types remain readable. */
 export function verifyWebhook(
   rawBody: string | Uint8Array,
@@ -30,28 +48,15 @@ export function verifyWebhook(
       h.get(name) ?? "",
     ]),
   );
-  if (!/^\d+$/.test(signatureHeaders["webhook-timestamp"] ?? ""))
+  if (!/^\d+$/.test(signatureHeaders["webhook-timestamp"] ?? "")) {
     throw new WebhookVerificationError("Invalid webhook timestamp");
+  }
   const payload =
     typeof rawBody === "string"
       ? rawBody
       : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(rawBody);
   const event: unknown = new Webhook(secret).verify(payload, signatureHeaders);
-  if (
-    typeof event !== "object" ||
-    event === null ||
-    !("id" in event) ||
-    typeof event.id !== "string" ||
-    event.id !== h.get("webhook-id") ||
-    !("type" in event) ||
-    typeof event.type !== "string" ||
-    !("api_version" in event) ||
-    typeof event.api_version !== "string" ||
-    !("timestamp" in event) ||
-    typeof event.timestamp !== "string" ||
-    !Number.isFinite(Date.parse(event.timestamp)) ||
-    !("data" in event)
-  ) {
+  if (!isEnvelope(event, h.get("webhook-id"))) {
     throw new TypeError("Invalid Fiscalbase webhook envelope");
   }
   if (event.api_version === "1" && known.has(event.type)) {
@@ -63,7 +68,8 @@ export function verifyWebhook(
     ) {
       throw new TypeError("Invalid Fiscalbase v1 webhook envelope");
     }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The signature and v1 envelope were verified; the generated contract provides the payload type for each known event.
     return { known: true, event: event as KnownEvent };
   }
-  return { known: false, event: event as UnrecognizedEvent };
+  return { known: false, event };
 }

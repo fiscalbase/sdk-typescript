@@ -12,12 +12,14 @@ for (const field of [
   "metadata",
   "deliver_to",
   "simulate",
-])
+]) {
   quoteDocument.properties[field] = false;
+}
 delete quoteDocument.example;
 schemas.QuoteDocument = quoteDocument;
-for (const name of ["Quote", "CreateQuote", "UpdateQuote"])
+for (const name of ["Quote", "CreateQuote", "UpdateQuote"]) {
   schemas[name].properties.document = { $ref: "#/components/schemas/QuoteDocument" };
+}
 // Only an internal reference can supply missing buyer or line details.
 for (const name of ["CreateCreditNote", "ResubmitCreditNote"]) {
   const internal = structuredClone(schemas[name]);
@@ -34,8 +36,9 @@ for (const name of ["CreateCreditNote", "ResubmitCreditNote"]) {
     !internal.properties.modified_document ||
     !external.properties.modified_document ||
     !external.properties.lines.items
-  )
+  ) {
     throw new Error("Credit note reference schema changed");
+  }
   external.required.push("buyer");
   schemas[name] = { oneOf: [internal, external] };
 }

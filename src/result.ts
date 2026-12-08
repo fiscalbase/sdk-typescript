@@ -24,11 +24,15 @@ export function result<R extends WireResult>(
   answer: R,
   allowNoContent = false,
 ): FiscalbaseResult<Data<R>> {
-  const { response } = answer;
+  const { data, response } = answer;
   const requestId =
     response.headers.get("x-request-id") ??
     (isProblem(answer.error) ? (answer.error.request_id ?? null) : null);
-  if (response.ok && answer.data == null && !(allowNoContent && response.status === 204)) {
+  if (
+    response.ok &&
+    (data === null || data === undefined) &&
+    !(allowNoContent && response.status === 204)
+  ) {
     return {
       error: {
         type: "protocol_error",
@@ -40,7 +44,10 @@ export function result<R extends WireResult>(
       requestId,
     };
   }
-  if (response.ok) return { data: answer.data as Data<R>, response, requestId };
+  if (response.ok) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The generated client supplies the success type; `Response.ok` does not narrow its result union.
+    return { data: data as Data<R>, response, requestId };
+  }
   const error: Problem = isProblem(answer.error)
     ? answer.error
     : {

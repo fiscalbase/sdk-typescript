@@ -27,6 +27,7 @@
   "scripts": {
     "generate": "node scripts/generate.mjs",
     "build": "tsc -p tsconfig.json",
+    "lint": "oxlint .",
     "test": "npm run build && node --test test/*.test.mjs",
     "check:contract": "npm run generate && git diff --exit-code -- src/contract.ts src/event-names.ts",
     "check:example": "tsc --strict --target es2022 --module nodenext --skipLibCheck --noEmit test/doc-check.ts test/workflows.types.ts"
@@ -36,7 +37,10 @@
     "standardwebhooks": "1.1.1"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.2.0",
     "openapi-typescript": "7.13.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "5.9.3"
   },
   "publishConfig": {

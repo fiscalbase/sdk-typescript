@@ -1,7 +1,9 @@
 import { result } from "./result.js";
 export type { FiscalbaseResult } from "./result.js";
-import createClient, { type Client } from "openapi-fetch";
-import { transport, type TransportOptions } from "./transport.js";
+import createClient from "openapi-fetch";
+import type { Client } from "openapi-fetch";
+import { transport } from "./transport.js";
+import type { TransportOptions } from "./transport.js";
 import type { components, paths, operations } from "./contract.js";
 
 export type { components, operations, paths, webhooks } from "./contract.js";
@@ -30,14 +32,19 @@ type ConvertOptions = Pick<
 >;
 
 function commandHeaders(key?: string) {
-  if (key === undefined) return {};
-  if (typeof key !== "string" || !key || key.trim() !== key || key.length > 255)
+  if (key === undefined) {
+    return {};
+  }
+  if (typeof key !== "string" || !key || key.trim() !== key || key.length > 255) {
     throw new TypeError("Expected a stable idempotencyKey of 1–255 characters");
+  }
   return { "idempotency-key": key };
 }
 
 function issueHeaders(options: ConvertOptions) {
-  if (!options?.idempotencyKey) throw new TypeError("Issuance requires an idempotencyKey");
+  if (!options?.idempotencyKey) {
+    throw new TypeError("Issuance requires an idempotencyKey");
+  }
   return {
     ...commandHeaders(options.idempotencyKey),
     "idempotency-key": options.idempotencyKey,
@@ -97,13 +104,20 @@ export class Fiscalbase {
       querySerializer: (query) => {
         const params = new URLSearchParams();
         for (const [name, value] of Object.entries(query)) {
-          if (value == null) continue;
+          if (value === null || value === undefined) {
+            continue;
+          }
           if (Array.isArray(value)) {
-            for (const item of value) params.append(name, String(item));
+            for (const item of value) {
+              params.append(name, String(item));
+            }
           } else if (typeof value === "object") {
-            for (const [key, item] of Object.entries(value))
+            for (const [key, item] of Object.entries(value)) {
               params.append(`${name}[${key}]`, String(item));
-          } else params.append(name, String(value));
+            }
+          } else {
+            params.append(name, String(value));
+          }
         }
         return params.toString();
       },
@@ -346,11 +360,16 @@ export class Fiscalbase {
     const seen = new Set<string>();
     let cursor = query.cursor;
     do {
-      if (cursor && seen.has(cursor))
+      if (cursor && seen.has(cursor)) {
         throw new Error("The API returned a repeated document cursor");
-      if (cursor) seen.add(cursor);
+      }
+      if (cursor) {
+        seen.add(cursor);
+      }
       const { data, error, response } = await this.documents.list({ ...query, cursor }, opts);
-      if (!data) throw new FiscalbasePageError(error, response);
+      if (!data) {
+        throw new FiscalbasePageError(error, response);
+      }
       for (const item of data.data) {
         opts.signal?.throwIfAborted();
         yield item;

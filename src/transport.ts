@@ -39,13 +39,16 @@ async function transient(response: Response): Promise<boolean> {
 
 export function transport(origin: string, options: TransportOptions) {
   const { timeoutMs = 30_000, maxRetries = 2, fetch: send = globalThis.fetch } = options;
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new RangeError("Invalid timeoutMs");
-  if (!Number.isSafeInteger(maxRetries) || maxRetries < 0 || maxRetries > 5)
+  }
+  if (!Number.isSafeInteger(maxRetries) || maxRetries < 0 || maxRetries > 5) {
     throw new RangeError("maxRetries must be 0–5");
+  }
   return async (request: Request) => {
-    if (new URL(request.url).origin !== origin)
+    if (new URL(request.url).origin !== origin) {
       throw new TypeError("Request origin does not match the API key");
+    }
     const deadline = Date.now() + timeoutMs;
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]);
     // Do not replay arbitrary uploads/streams or unkeyed commands, even on connection loss.
@@ -69,18 +72,28 @@ export function transport(origin: string, options: TransportOptions) {
         }
       } catch (error) {
         signal.throwIfAborted();
-        if (i + 1 >= attempts || !(error instanceof TypeError)) throw error;
+        if (i + 1 >= attempts || !(error instanceof TypeError)) {
+          throw error;
+        }
         await wait(delay, signal);
         continue;
       }
-      if (i + 1 >= attempts || !(await transient(response))) return response;
+      if (i + 1 >= attempts || !(await transient(response))) {
+        return response;
+      }
       const header = response.headers.get("retry-after");
       if (header !== null) {
         const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
-        if (Number.isFinite(ms)) delay = Math.max(delay, ms);
+        if (Number.isFinite(ms)) {
+          delay = Math.max(delay, ms);
+        }
       }
-      if (delay >= deadline - Date.now()) return response;
-      if (response.body) void response.body.cancel().catch(() => {});
+      if (delay >= deadline - Date.now()) {
+        return response;
+      }
+      if (response.body) {
+        void response.body.cancel().catch(() => {});
+      }
       await wait(delay, signal);
     }
   };
