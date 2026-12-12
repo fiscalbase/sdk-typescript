@@ -1,6 +1,6 @@
 {
   "name": "fiscalbase",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "TypeScript client for the public Fiscalbase API",
   "type": "module",
   "license": "Apache-2.0",

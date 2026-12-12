@@ -70,7 +70,7 @@ export interface paths {
         put?: never;
         /**
          * Record a document's annulment
-         * @description Only records an annulment you already made in the SRI's online portal; it does not request it from the SRI. The document goes to `annulled`, keeps its files, leaves your customer's portal and `<type>.annulled` is sent to your webhooks. Only for an `authorized` one, and never for one issued to a `consumidor_final` buyer, which the SRI does not annul.
+         * @description Only records an annulment you already made in the SRI's online portal; it does not request it from the SRI. The document goes to `annulled`, keeps its files, leaves your customer's portal and `<type>.annulled` is sent to your webhooks. Only for an `authorized` one, and never for one issued to a `consumidor_final` buyer, which the SRI does not annul. For an invoice, any pending, submitted or authorized credit notes must be resolved first.
          */
         post: operations["ecAnnulDocument"];
         delete?: never;
@@ -788,7 +788,7 @@ export interface paths {
         };
         /**
          * List the stock's movements
-         * @description Every change of stock at the establishments you reach, newest first: what each document, held sale and adjustment moved, with what the establishment held after it. With `product_id`, that product's kardex. Read it by cursor to keep a system of your own in step: there is no event per movement.
+         * @description Every change of stock at the establishments you reach, newest first: what each document and adjustment moved, with what the establishment held after it. With `product_id`, that product's kardex. Read it by cursor to keep a system of your own in step: there is no event per movement.
          */
         get: operations["ecListStockMovements"];
         put?: never;
@@ -1031,6 +1031,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ec/purchase-settlements/{id}/tax-support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a purchase settlement's tax support
+         * @description Classify an authorized purchase settlement for the ATS. Send null to use the associated withholding's tax support when available.
+         */
+        put: operations["ecSetSettlementTaxSupport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ec/ats/{period}": {
         parameters: {
             query?: never;
@@ -1040,7 +1060,7 @@ export interface paths {
         };
         /**
          * Preview an ATS
-         * @description The Anexo Transaccional Simplificado of a period, from what your business issued and received: each section's count and totals, and what the file leaves out and why, document by document. Fiscalbase never files it: download it from `GET /v1/ec/ats/{period}/file` and upload it in SRI en línea. It comes with Pro and A medida, and every Sandbox business may try it: another plan is refused with `403 ats_plan_required`.
+         * @description Requires access to the whole business. The Anexo Transaccional Simplificado of a period, from what your business issued and received: each section's count and totals, and what the file leaves out and why, document by document. Fiscalbase never files it: download it from `GET /v1/ec/ats/{period}/file` and upload it in SRI en línea. It comes with Pro and A medida, and every Sandbox business may try it: another plan is refused with `403 ats_plan_required`.
          */
         get: operations["ecGetAts"];
         put?: never;
@@ -1060,7 +1080,7 @@ export interface paths {
         };
         /**
          * Download an ATS
-         * @description The ZIP the SRI takes, `ATmmaaaa.zip`, holding the XML (declared ISO-8859-1, valid against the SRI's `ats.xsd`). The documents the preview names as blockers are left out of it. Pro and A medida, and every Sandbox business (`403 ats_plan_required` otherwise).
+         * @description Requires access to the whole business. The ZIP the SRI takes, `ATmmaaaa.zip`, holding the XML (declared ISO-8859-1, valid against the SRI's `ats.xsd`). The documents the preview names as blockers are left out of it. Pro and A medida, and every Sandbox business (`403 ats_plan_required` otherwise).
          */
         get: operations["ecDownloadAts"];
         put?: never;
@@ -1246,7 +1266,7 @@ export interface paths {
         put?: never;
         /**
          * Create a webhook endpoint
-         * @description Receives the events of your key's business in its environment by POST, and no other business's, signed according to Standard Webhooks, with retries spaced over about three days. Made by an agent, it answers without its `secret`: the person it acts for rotates the secret in the console to get one.
+         * @description Receives the events of your key's business in its environment by POST, and no other business's, signed according to Standard Webhooks, with retries spaced over about three days. A person managing endpoints needs access to the whole business. Made by an agent, it answers without its `secret`: the person it acts for rotates the secret in the console to get one.
          */
         post: operations["createWebhookEndpoint"];
         delete?: never;
@@ -1379,66 +1399,6 @@ export interface paths {
         get: operations["getUsage"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ec/held-documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the held sales
-         * @description Historical sales saved before quota exhaustion became a hard stop. New quota refusals do not create a sale or schedule an invoice.
-         */
-        get: operations["ecListHeldDocuments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ec/held-documents/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve a held sale
-         * @description One held sale of your key's business in whatever state it is in. Unlike the list, which keeps to those that wait or failed, it also answers one that `issued`, with the `document_id` it became, or was `discarded`.
-         */
-        get: operations["ecGetHeldDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ec/held-documents/{id}/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard a held sale
-         * @description Discards a sale that waits or failed: it never issues. New attempts to issue require available quota.
-         */
-        post: operations["ecDiscardHeldDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3678,124 +3638,6 @@ export interface webhooks {
                          */
                         replay?: true;
                         data: components["schemas"]["Invoice"];
-                    };
-                };
-            };
-            responses: {
-                /** @description Any `2xx` within 15 seconds acknowledges it; anything else is retried. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "held_document.issued": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Historical event for a previously held sale: `document_id` is the document it became. New quota refusals do not queue documents */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /**
-                         * Format: uuid
-                         * @description The event's id, also its `webhook-id` header: deduplicate by it.
-                         */
-                        id: string;
-                        /** @enum {string} */
-                        type: "held_document.issued";
-                        /**
-                         * @description The version of the API the envelope and its `data` are written in. `/v1` only adds to them; a change that breaks a receiver would come under another version.
-                         * @enum {string}
-                         */
-                        api_version: "1";
-                        /** Format: date-time */
-                        timestamp: string;
-                        /**
-                         * @description Present, and true, only on a delivery a replay replayed (`POST /v1/webhook-endpoints/{id}/replay`).
-                         * @enum {boolean}
-                         */
-                        replay?: true;
-                        data: components["schemas"]["HeldDocument"];
-                    };
-                };
-            };
-            responses: {
-                /** @description Any `2xx` within 15 seconds acknowledges it; anything else is retried. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "held_document.failed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Historical event for a previously held sale: `failure` names why it was not issued. New quota refusals do not queue documents */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /**
-                         * Format: uuid
-                         * @description The event's id, also its `webhook-id` header: deduplicate by it.
-                         */
-                        id: string;
-                        /** @enum {string} */
-                        type: "held_document.failed";
-                        /**
-                         * @description The version of the API the envelope and its `data` are written in. `/v1` only adds to them; a change that breaks a receiver would come under another version.
-                         * @enum {string}
-                         */
-                        api_version: "1";
-                        /** Format: date-time */
-                        timestamp: string;
-                        /**
-                         * @description Present, and true, only on a delivery a replay replayed (`POST /v1/webhook-endpoints/{id}/replay`).
-                         * @enum {boolean}
-                         */
-                        replay?: true;
-                        data: components["schemas"]["HeldDocument"];
                     };
                 };
             };
@@ -6596,6 +6438,8 @@ export interface components {
                 name: string;
                 value: string;
             }[];
+            /** @enum {string|null} */
+            tax_support: "10" | "11" | "12" | "13" | "14" | "15" | "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -6666,50 +6510,6 @@ export interface components {
             voided_at: string | null;
             voided_by: components["schemas"]["Actor"] | null;
             void_reason: string | null;
-        };
-        HeldDocument: {
-            /** @enum {string} */
-            object: "held_document";
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            business_id: string;
-            /**
-             * @description Always `live`: historical sales were held only in Producción.
-             * @enum {string}
-             */
-            environment: "live";
-            /**
-             * @description The document it issues as: `invoice`, `credit_note`…
-             * @enum {string}
-             */
-            type: "invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement";
-            /**
-             * @description The recorded state of a historical sale: `held`, `issued` (see `document_id`), `discarded`, or `failed` (see `failure`). New requests at the quota do not create a held sale.
-             * @enum {string}
-             */
-            status: "held" | "issued" | "discarded" | "failed";
-            /** @enum {string} */
-            channel: "api" | "console";
-            /** @description The request as it was originally submitted. */
-            request: {
-                [key: string]: unknown;
-            };
-            /** Format: uuid */
-            document_id: string | null;
-            /** @description Why issuing it was refused, when it `failed`. */
-            failure: {
-                code: string;
-                message: string;
-                /** @description What the message names, by name. */
-                params: {
-                    [key: string]: string | number | boolean | (string | number)[];
-                };
-            } | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
         };
         Import: {
             /** Format: uuid */
@@ -9866,7 +9666,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -10601,6 +10401,8 @@ export interface components {
                 name: string;
                 value: string;
             }[];
+            /** @description Sell even what the establishment doesn't hold, when the business refuses a sale its stock can't cover (`block`). Only a key with full permission, or a person whose role adjusts inventory. Without it, such a sale is `409 insufficient_stock` before a number is taken. */
+            allow_negative_stock?: boolean;
             /** @description Track this invoice as owed although it is paid at once: its whole total is due on its issue date, and `receivable` follows what is collected. The document sent to the SRI doesn't change. An invoice with a payment `term` is tracked by its terms, with or without it. Refused for `consumidor_final` (`422 credit_requires_buyer`). */
             collect_later?: boolean;
             /**
@@ -10610,7 +10412,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -10812,7 +10614,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -11022,7 +10824,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -11368,7 +11170,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -11574,7 +11376,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -11817,7 +11619,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -12147,7 +11949,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -12817,7 +12619,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -13652,7 +13454,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -13851,7 +13653,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -14083,7 +13885,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -14464,7 +14266,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -14995,7 +14797,7 @@ export interface components {
             metadata?: {
                 [key: string]: string;
             };
-            /** @description Where the buyer gets the document. It is kept with the request, a held sale's too, and an authorized document's email goes to `email` as well as to the addresses the document names. */
+            /** @description Where the buyer gets the document. It is kept with the request, and an authorized document's email goes to `email` as well as to the addresses the document names. */
             deliver_to?: {
                 /**
                  * Format: email
@@ -15027,6 +14829,11 @@ export interface components {
             lines: components["schemas"]["ReturnableLine"][];
         };
         ReturnableLine: {
+            /**
+             * Format: uuid
+             * @description The catalog product named by the original invoice line, when recorded.
+             */
+            product_id: string | null;
             /** @description Its position among the invoice's `lines`, from 0. */
             line_index: number;
             /** @description The line's `code`: what a credit note names it by. A line without one can only be credited in full, with the line typed out. */
@@ -15144,14 +14951,8 @@ export interface components {
             /** @description `true` archives it: it leaves the lists and the suggestions, and keeps its documents. `false` brings an archived one back. Issuing to them again leaves it archived. */
             archived?: boolean;
         };
-        ProductList: {
-            /** @enum {string} */
-            object: "list";
-            data: components["schemas"]["Product"][];
-            /** @description The next page (older); null if there are no more. */
-            next_cursor: string | null;
-            /** @description The previous page (newer); null on the first. */
-            prev_cursor: string | null;
+        ProductList: components["schemas"]["ProductPage"] & {
+            fallback?: components["schemas"]["ProductPage"];
         };
         Product: {
             /** Format: uuid */
@@ -15179,6 +14980,8 @@ export interface components {
              * @example USD
              */
             currency: string;
+            /** @description A qualifying tourism service billed at the holiday rate when the establishment and invoice date permit it. */
+            tourism_service: boolean;
             /** @enum {string} */
             sold_by: "unit" | "weight" | "open_price";
             barcode: string | null;
@@ -15262,6 +15065,15 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        ProductPage: {
+            /** @enum {string} */
+            object: "list";
+            data: components["schemas"]["Product"][];
+            /** @description The next page (older); null if there are no more. */
+            next_cursor: string | null;
+            /** @description The previous page (newer); null on the first. */
+            prev_cursor: string | null;
         };
         CreateProduct: {
             /** @description What the line sells (`descripcion`), on one line. */
@@ -15350,6 +15162,11 @@ export interface components {
              */
             position?: number;
             /**
+             * @description Marks a qualifying tourism service with a regular catalog rate of iva_15. The console applies holiday IVA according to the issuing establishment and invoice date.
+             * @default false
+             */
+            tourism_service?: boolean;
+            /**
              * @description Whether its stock is kept per establishment: each sale takes from it, and the business's inventory lists it. Only a product sold by `unit` or `weight`, and only once the business keeps its inventory.
              * @default false
              */
@@ -15430,6 +15247,8 @@ export interface components {
             favorite?: boolean;
             /** @description Where it sits among the favourites, from the smallest. */
             position?: number;
+            /** @description Marks a qualifying tourism service with a regular catalog rate of iva_15. The console applies holiday IVA according to the issuing establishment and invoice date. */
+            tourism_service?: boolean;
             /** @description Whether its stock is kept per establishment: each sale takes from it, and the business's inventory lists it. Only a product sold by `unit` or `weight`, and only once the business keeps its inventory. */
             tracks_stock?: boolean;
             /** @description `true` archives it: it leaves the products for sale and its barcode is free again. `false` brings an archived one back, unless another product for sale has taken its barcode. */
@@ -15510,7 +15329,7 @@ export interface components {
              */
             establishment_id: string;
             /**
-             * @description `opening`: a count stated the shelf. `sale`: a factura took it, as it was issued. `sale_correction`: a correction changed its lines. `sale_reversal`: an annulment, or a held sale discarded or failed, put it back. `return` and `return_reversal`: a nota de crédito put it back, or its annulment took it again. `adjustment`: a person, with a `reason`. `transfer_dispatch`: an internal delivery note moved goods out. `transfer_receipt`: the destination confirmed what arrived. `transfer_reversal`: the delivery note was annulled.
+             * @description `opening`: a count stated the shelf. `sale`: a factura took it, as it was issued. `sale_correction`: a correction changed its lines. `sale_reversal`: an annulment put it back. `return` and `return_reversal`: a nota de crédito put it back, or its annulment took it again. `adjustment`: a person, with a `reason`. `transfer_dispatch`: an internal delivery note moved goods out. `transfer_receipt`: the destination confirmed what arrived. `transfer_reversal`: the delivery note was annulled.
              * @enum {string}
              */
             kind: "opening" | "sale" | "sale_correction" | "sale_reversal" | "return" | "return_reversal" | "adjustment" | "transfer_dispatch" | "transfer_receipt" | "transfer_reversal";
@@ -15534,10 +15353,10 @@ export interface components {
              * @description The document's issue date, or the day it was adjusted.
              */
             occurred_on: string;
-            /** @description What moved it: a `document` (a factura, credit note or delivery note, `GET /v1/ec/documents/{id}`), a `held_document` (a historical held sale) or an `adjustment`. */
+            /** @description What moved it: a `document` (a factura, credit note or delivery note, `GET /v1/ec/documents/{id}`) or an `adjustment`. */
             source: {
                 /** @enum {string} */
-                type: "document" | "held_document" | "adjustment";
+                type: "document" | "adjustment";
                 /** Format: uuid */
                 id: string;
                 /**
@@ -15880,8 +15699,11 @@ export interface components {
             issued_to_you: boolean;
             authorization: {
                 number: string;
-                /** Format: date-time */
-                authorized_at: string;
+                /**
+                 * Format: date-time
+                 * @description Null when the stored XML has no authorization time.
+                 */
+                authorized_at: string | null;
             };
             /**
              * @description `annulment_pending` when its issuer asked to annul it and the receiver hasn't accepted; it is still valid.
@@ -16520,7 +16342,7 @@ export interface components {
             access_key?: string;
             /**
              * Format: uuid
-             * @description The supplier's invoice, as one of your key's business's received documents (`GET /v1/ec/received-documents/{id}`): it is read from what was kept, without asking the SRI again, so it works after the SRI stops answering for it. It needs its XML (`xml_status` `available`).
+             * @description The supplier's invoice, as one of your key's business's received documents (`GET /v1/ec/received-documents/{id}`): it is read from what was kept, without asking the SRI again, so it works after the SRI stops answering for it. It needs its XML (`xml_status` `available`). If payments using current methods cover less than the invoice total, set `payment_method` on the received document for the balance.
              */
             received_document_id?: string;
             invoice?: components["schemas"]["SuggestionInvoice"];
@@ -16781,8 +16603,6 @@ export interface components {
              * @description The first day of the next month, when the count starts again.
              */
             resets_on: string;
-            /** @description Historical sales still in the `held` state (`GET /v1/ec/held-documents`). A new quota refusal does not queue a sale. */
-            held: number;
             /** @description The catalogue plan with the next bigger quota, for the same interval, to move to; null on the biggest plan and with unlimited documents, where a plan made to measure is agreed with Fiscalbase. */
             bigger_plan: {
                 id: string;
@@ -16838,7 +16658,7 @@ export interface components {
             at: string;
             /** @description What your endpoint responded; null if it did not respond. */
             status_code: number | null;
-            /** @description Why there was no response: `timeout` (15 seconds), `connection`, `forbidden_address` (the URL points to an address that is not public) or `endpoint_disabled`. */
+            /** @description An `unconfirmed` attempt has no recorded outcome yet. Other reasons include `timeout` (15 seconds), `connection`, `forbidden_address` (the URL points to an address that is not public) and `endpoint_disabled`. */
             error: string | null;
             duration_ms: number;
         };
@@ -16883,7 +16703,7 @@ export interface components {
             business_id: string;
             /** Format: uri */
             url: string;
-            events: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "held_document.issued" | "held_document.failed" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
+            events: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
             disabled: boolean;
             /**
              * @description The signing secret, masked: `whsec_` and its last 4 characters, to recognize it in a list. The full secret is only shown when you create the endpoint or rotate it. Null on endpoints created before the hint was stored: only a rotation fills it in, because the sealed secret can only be opened by the process that signs.
@@ -16917,7 +16737,7 @@ export interface components {
              *       "*"
              *     ]
              */
-            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "held_document.issued" | "held_document.failed" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
+            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
         };
         WebhookEndpointList: {
             /** @enum {string} */
@@ -16931,7 +16751,7 @@ export interface components {
         UpdateWebhookEndpoint: {
             /** Format: uri */
             url?: string;
-            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "held_document.issued" | "held_document.failed" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
+            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
             disabled?: boolean;
         };
         RotateWebhookSecret: {
@@ -16979,15 +16799,6 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
-        };
-        HeldDocumentList: {
-            /** @enum {string} */
-            object: "list";
-            data: components["schemas"]["HeldDocument"][];
-            /** @description The next page (older); null if there are no more. */
-            next_cursor: string | null;
-            /** @description The previous page (newer); null on the first. */
-            prev_cursor: string | null;
         };
         UpdateBusiness: {
             /** @description Never changed here: the legal name is the SRI registry's, in `sandbox` as in `live`, so sending it is `422 registry_field_locked`. A person takes the registry's again in the console, in Negocio. */
@@ -17150,6 +16961,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             object: "establishment";
+            /** @description The owner has enabled holiday tourism IVA for this establishment. */
+            tourism_iva_enabled: boolean;
             /** @description A reviewed registry closure prevents new sales here. */
             registry_closed: boolean;
             /** Format: uuid */
@@ -17388,6 +17201,11 @@ export interface components {
             prev_cursor: string | null;
         };
         UpdateDraft: {
+            /**
+             * Format: date-time
+             * @description The updated_at of the draft you read. A different revision returns 409 draft_changed.
+             */
+            expected_updated_at?: string;
             /** @description The body `POST /v1/ec/{resource}` takes for the draft's `type`, complete or not: any field may be missing, and the rules that join fields wait until it is issued. What no body could hold is refused at once (`422` at `document.<path>`): a field the body doesn't know, a value of the wrong kind or outside its closed set, or a row (a tax, a withholding) that doesn't say which kind it is. It replaces the draft's document whole. */
             document: {
                 [key: string]: unknown;
@@ -22676,7 +22494,8 @@ export interface operations {
                      *       "fiscal_machine": null,
                      *       "additional_info": [],
                      *       "created_at": "2026-11-26T15:01:26.249Z",
-                     *       "updated_at": "2026-11-26T15:01:26.249Z"
+                     *       "updated_at": "2026-11-26T15:01:26.249Z",
+                     *       "tax_support": null
                      *     }
                      */
                     "application/json": components["schemas"]["PurchaseSettlement"];
@@ -23044,7 +22863,8 @@ export interface operations {
                      *       "fiscal_machine": null,
                      *       "additional_info": [],
                      *       "created_at": "2026-11-26T15:01:26.249Z",
-                     *       "updated_at": "2026-11-26T15:01:26.249Z"
+                     *       "updated_at": "2026-11-26T15:01:26.249Z",
+                     *       "tax_support": null
                      *     }
                      */
                     "application/json": components["schemas"]["PurchaseSettlement"];
@@ -23629,6 +23449,8 @@ export interface operations {
                 barcode?: string;
                 /** @description `true`: only the favourites. `false`: only those that aren't. */
                 favorite?: "true" | "false";
+                /** @description On an empty first page of favorites, include the first page with the same filters except favorite as fallback. */
+                fallback?: "all";
                 /** @description `true`: only the archived products. Without it, or `false`, only those for sale. */
                 archived?: "true" | "false";
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
@@ -23728,6 +23550,7 @@ export interface operations {
                      * @example {
                      *       "id": "01a21860-6762-74e8-b8e9-7029c45a7c45",
                      *       "object": "product",
+                     *       "tourism_service": false,
                      *       "business_id": "01a21860-66d5-7966-b23f-f23170b3c8df",
                      *       "environment": "sandbox",
                      *       "description": "Pan de yuca",
@@ -23826,6 +23649,7 @@ export interface operations {
                      * @example {
                      *       "id": "01a21860-864f-7023-bce6-8847d4762db3",
                      *       "object": "product",
+                     *       "tourism_service": false,
                      *       "business_id": "01a21860-861c-7f52-ba98-1d955fd66f49",
                      *       "environment": "sandbox",
                      *       "description": "Pan de yuca",
@@ -23927,6 +23751,7 @@ export interface operations {
                      * @example {
                      *       "id": "01a21860-89a4-7cbf-b478-df2926cadeb5",
                      *       "object": "product",
+                     *       "tourism_service": false,
                      *       "business_id": "01a21860-898d-720d-85f6-3abed4a93455",
                      *       "environment": "sandbox",
                      *       "description": "Gaseosa 500 ml",
@@ -24449,7 +24274,7 @@ export interface operations {
                 /** @description The establishment (`GET /v1/ec/establishments`). */
                 establishment_id?: string;
                 kind?: "opening" | "sale" | "sale_correction" | "sale_reversal" | "return" | "return_reversal" | "adjustment" | "transfer_dispatch" | "transfer_receipt" | "transfer_reversal";
-                /** @description Only what one document, held sale or adjustment moved. */
+                /** @description Only what one document or adjustment moved. */
                 source_id?: string;
             };
             header?: never;
@@ -26075,6 +25900,77 @@ export interface operations {
             429: components["responses"]["RateLimited"];
         };
     };
+    ecSetSettlementTaxSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "tax_support": "02"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string|null} */
+                    tax_support: "10" | "11" | "12" | "13" | "14" | "15" | "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The classification was saved */
+            204: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BodyNotJson"];
+            /** @description The API key is missing or invalid */
+            401: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["KeyNotPermitted"];
+            /** @description No authorized purchase settlement with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            404: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["BodyTooLarge"];
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            422: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
     ecGetAts: {
         parameters: {
             query?: never;
@@ -26777,7 +26673,7 @@ export interface operations {
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
                 "updated_at[lte]"?: string;
                 status?: "pending" | "succeeded" | "failed";
-                /** @description Only those of this event type, one of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `held_document.issued`, `held_document.failed`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`: an unknown one is `422 webhook_event_unknown`, as on the endpoint itself. */
+                /** @description Only those of this event type, one of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`: an unknown one is `422 webhook_event_unknown`, as on the endpoint itself. */
                 type?: string;
                 /** @description Only those of events about this resource, the `id` of their `data`: a document, a series, a stock level … */
                 resource_id?: string;
@@ -27567,7 +27463,7 @@ export interface operations {
             query?: {
                 /** @description The `id` of an event to start after, for a client that can't send `Last-Event-ID`: the cursor the stream's messages carry as their `id`. */
                 cursor?: string;
-                /** @description Only these event types, separated by commas, such as `invoice.authorized,invoice.returned`; every type when left out. One of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `held_document.issued`, `held_document.failed`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`. A `test` key can't ask for a received document's events (`422 event_not_in_test`): `test` keeps no received documents. */
+                /** @description Only these event types, separated by commas, such as `invoice.authorized,invoice.returned`; every type when left out. One of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`. A `test` key can't ask for a received document's events (`422 event_not_in_test`): `test` keeps no received documents. */
                 types?: string;
             };
             header?: {
@@ -27919,260 +27815,6 @@ export interface operations {
             403: components["responses"]["KeyNotPermitted"];
             404: components["responses"]["BusinessNotFound"];
             422: components["responses"]["HeaderNotValid"];
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecListHeldDocuments: {
-        parameters: {
-            query?: {
-                /** @description How many per page, from 1 to 100. */
-                limit?: components["parameters"]["Limit"];
-                /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
-                cursor?: string;
-                /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
-                /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
-                /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
-                "updated_at[gte]"?: string;
-                /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The held sales */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HeldDocumentList"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecGetHeldDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The held sale */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "object": "held_document",
-                     *       "id": "01a21860-2f2f-7a3d-8ebd-f21705bc6501",
-                     *       "business_id": "01a21860-2f05-786e-a3a6-c88f8d0d6269",
-                     *       "environment": "live",
-                     *       "type": "invoice",
-                     *       "status": "held",
-                     *       "channel": "api",
-                     *       "request": {
-                     *         "buyer": {
-                     *           "name": "FERRETERÍA EL SOL S.A.",
-                     *           "email": "compras@elsol.ec",
-                     *           "address": "Av. 10 de Agosto N21-44, Quito",
-                     *           "identification": "1790012345001",
-                     *           "identification_type": "ruc"
-                     *         },
-                     *         "lines": [
-                     *           {
-                     *             "code": "SKU-1",
-                     *             "taxes": [
-                     *               {
-                     *                 "rate": "iva_15",
-                     *                 "type": "iva"
-                     *               }
-                     *             ],
-                     *             "discount": "0",
-                     *             "quantity": "2",
-                     *             "unit_price": "120.00",
-                     *             "description": "Taladro percutor",
-                     *             "additional_info": []
-                     *           },
-                     *           {
-                     *             "code": "SKU-1",
-                     *             "taxes": [
-                     *               {
-                     *                 "rate": "iva_0",
-                     *                 "type": "iva"
-                     *               }
-                     *             ],
-                     *             "discount": "0",
-                     *             "quantity": "2",
-                     *             "unit_price": "4.50",
-                     *             "description": "Guantes",
-                     *             "additional_info": []
-                     *           }
-                     *         ],
-                     *         "metadata": {},
-                     *         "payments": [
-                     *           {
-                     *             "term": {
-                     *               "unit": "days",
-                     *               "length": 30
-                     *             },
-                     *             "method": "tarjeta_credito"
-                     *           }
-                     *         ],
-                     *         "establishment": "001",
-                     *         "emission_point": "001",
-                     *         "additional_info": [
-                     *           {
-                     *             "name": "Orden de compra",
-                     *             "value": "OC-1041"
-                     *           }
-                     *         ]
-                     *       },
-                     *       "document_id": null,
-                     *       "failure": null,
-                     *       "created_at": "2026-11-26T15:01:26.446Z",
-                     *       "updated_at": "2026-11-26T15:01:26.446Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HeldDocument"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description No held sale of this business has this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecDiscardHeldDocument: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
-            };
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Discarded */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HeldDocument"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description No held sale with this id waits or failed; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            409: components["responses"]["IdempotencyKeyReused"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             429: components["responses"]["RateLimited"];
         };
     };
@@ -29242,6 +28884,7 @@ export interface operations {
                      * @example {
                      *       "id": "01a22e27-958f-7139-a405-a5316a859117",
                      *       "object": "establishment",
+                     *       "tourism_iva_enabled": false,
                      *       "business_id": "01a22e27-9575-7385-b260-8111739af1c6",
                      *       "code": "002",
                      *       "registry_closed": false,
@@ -30091,7 +29734,10 @@ export interface operations {
     };
     ecDeleteDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The updated_at of the draft you read. A different revision returns 409 draft_changed. */
+                expected_updated_at?: string;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
@@ -30123,6 +29769,17 @@ export interface operations {
             403: components["responses"]["KeyNotPermitted"];
             /** @description There is no draft with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
             404: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The draft has changed since the supplied revision */
+            409: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
@@ -30209,6 +29866,17 @@ export interface operations {
             403: components["responses"]["KeyNotPermitted"];
             /** @description There is no draft with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
             404: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The draft has changed since the supplied revision */
+            409: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
