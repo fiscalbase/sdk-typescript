@@ -1661,6 +1661,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ec/sri-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SRI received-document sync runs
+         * @description Lists automatic and manual SRI received-document sync runs for the business, newest first.
+         */
+        get: operations["ecListSriSyncRuns"];
+        put?: never;
+        /**
+         * Trigger an automatic SRI received-documents sync
+         * @description Queues a received-documents sync (automatic catch-up up to 31 days, or an explicit historical backfill up to 4 years walked month by month, ending yesterday) for a connected live business on Pro or higher. Returns an existing in-flight run when one is already queued or running.
+         */
+        post: operations["ecCreateSriSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ec/sri-sync/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one SRI sync run
+         * @description Returns the current status, date window and document counts of one SRI received-documents sync run.
+         */
+        get: operations["ecGetSriSyncRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ec/drafts": {
         parameters: {
             query?: never;
@@ -3874,6 +3918,183 @@ export interface webhooks {
                          */
                         replay?: true;
                         data: components["schemas"]["ReceivedDocumentUpdatedData"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Any `2xx` within 15 seconds acknowledges it; anything else is retried. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sri_sync.completed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An automatic SRI received-documents sync run finished */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The event's id, also its `webhook-id` header: deduplicate by it.
+                         */
+                        id: string;
+                        /** @enum {string} */
+                        type: "sri_sync.completed";
+                        /**
+                         * @description The version of the API the envelope and its `data` are written in. `/v1` only adds to them; a change that breaks a receiver would come under another version.
+                         * @enum {string}
+                         */
+                        api_version: "1";
+                        /** Format: date-time */
+                        timestamp: string;
+                        /**
+                         * @description Present, and true, only on a delivery a replay replayed (`POST /v1/webhook-endpoints/{id}/replay`).
+                         * @enum {boolean}
+                         */
+                        replay?: true;
+                        data: components["schemas"]["SriSyncRun"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Any `2xx` within 15 seconds acknowledges it; anything else is retried. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sri_sync.failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An automatic SRI received-documents sync run failed or had its password rejected */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The event's id, also its `webhook-id` header: deduplicate by it.
+                         */
+                        id: string;
+                        /** @enum {string} */
+                        type: "sri_sync.failed";
+                        /**
+                         * @description The version of the API the envelope and its `data` are written in. `/v1` only adds to them; a change that breaks a receiver would come under another version.
+                         * @enum {string}
+                         */
+                        api_version: "1";
+                        /** Format: date-time */
+                        timestamp: string;
+                        /**
+                         * @description Present, and true, only on a delivery a replay replayed (`POST /v1/webhook-endpoints/{id}/replay`).
+                         * @enum {boolean}
+                         */
+                        replay?: true;
+                        data: components["schemas"]["SriSyncRun"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Any `2xx` within 15 seconds acknowledges it; anything else is retried. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sri_sync.needs_verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The SRI portal asked for human verification or a password change before syncing can continue */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The event's id, also its `webhook-id` header: deduplicate by it.
+                         */
+                        id: string;
+                        /** @enum {string} */
+                        type: "sri_sync.needs_verification";
+                        /**
+                         * @description The version of the API the envelope and its `data` are written in. `/v1` only adds to them; a change that breaks a receiver would come under another version.
+                         * @enum {string}
+                         */
+                        api_version: "1";
+                        /** Format: date-time */
+                        timestamp: string;
+                        /**
+                         * @description Present, and true, only on a delivery a replay replayed (`POST /v1/webhook-endpoints/{id}/replay`).
+                         * @enum {boolean}
+                         */
+                        replay?: true;
+                        data: components["schemas"]["SriSyncRun"];
                     };
                 };
             };
@@ -6684,7 +6905,7 @@ export interface components {
              */
             xml_status: "available" | "pending" | "missing" | "out_of_window";
             /** @description Every way it arrived: `key`, `report`, `xml`, `email`. */
-            sources: ("report" | "xml")[];
+            sources: ("report" | "xml" | "sync")[];
             subtotal: string | null;
             taxes: ({
                 /** @enum {string} */
@@ -7034,7 +7255,7 @@ export interface components {
              */
             xml_status: "available" | "pending" | "missing" | "out_of_window";
             /** @description Every way it arrived: `key`, `report`, `xml`, `email`. */
-            sources: ("report" | "xml")[];
+            sources: ("report" | "xml" | "sync")[];
             subtotal: string | null;
             taxes: ({
                 /** @enum {string} */
@@ -7266,7 +7487,7 @@ export interface components {
              */
             xml_status: "available" | "pending" | "missing" | "out_of_window";
             /** @description Every way it arrived: `key`, `report`, `xml`, `email`. */
-            sources: ("report" | "xml")[];
+            sources: ("report" | "xml" | "sync")[];
             subtotal: string | null;
             taxes: ({
                 /** @enum {string} */
@@ -7496,7 +7717,7 @@ export interface components {
              */
             xml_status: "available" | "pending" | "missing" | "out_of_window";
             /** @description Every way it arrived: `key`, `report`, `xml`, `email`. */
-            sources: ("report" | "xml")[];
+            sources: ("report" | "xml" | "sync")[];
             subtotal: string | null;
             taxes: ({
                 /** @enum {string} */
@@ -7807,7 +8028,7 @@ export interface components {
              */
             xml_status: "available" | "pending" | "missing" | "out_of_window";
             /** @description Every way it arrived: `key`, `report`, `xml`, `email`. */
-            sources: ("report" | "xml")[];
+            sources: ("report" | "xml" | "sync")[];
             subtotal: string | null;
             taxes: ({
                 /** @enum {string} */
@@ -7988,7 +8209,7 @@ export interface components {
              */
             xml_status: "available" | "pending" | "missing" | "out_of_window";
             /** @description Every way it arrived: `key`, `report`, `xml`, `email`. */
-            sources: ("report" | "xml")[];
+            sources: ("report" | "xml" | "sync")[];
             subtotal: string | null;
             taxes: ({
                 /** @enum {string} */
@@ -8211,6 +8432,55 @@ export interface components {
                 [key: string]: unknown;
             };
         });
+        SriSyncRun: {
+            /** @enum {string} */
+            object: "sri_sync";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            business_id: string;
+            /** @enum {string} */
+            environment: "live";
+            /**
+             * Format: date
+             * @description First Ecuadorian calendar date covered by this run, inclusive.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last Ecuadorian calendar date covered by this run, inclusive.
+             */
+            to: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "synced" | "rejected" | "needs_verification" | "failed";
+            counts: components["schemas"]["SriSyncCounts"] | null;
+            progress: components["schemas"]["SriSyncProgress"];
+            triggered_by: {
+                /** @enum {string} */
+                type: "person" | "api_key" | "schedule";
+                id: string | null;
+            };
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SriSyncCounts: {
+            found: number;
+            stored: number;
+            duplicates: number;
+            skipped: number;
+            failed: number;
+        };
+        SriSyncProgress: {
+            completed_months: number;
+            total_months: number;
+            received_through: string | null;
+        };
         /**
          * @example {
          *       "id": "0199d0a4-5b1e-7c2a-9f10-3b6d2e8a4c01",
@@ -16703,7 +16973,7 @@ export interface components {
             business_id: string;
             /** Format: uri */
             url: string;
-            events: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
+            events: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "sri_sync.completed" | "sri_sync.failed" | "sri_sync.needs_verification" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
             disabled: boolean;
             /**
              * @description The signing secret, masked: `whsec_` and its last 4 characters, to recognize it in a list. The full secret is only shown when you create the endpoint or rotate it. Null on endpoints created before the hint was stored: only a rotation fills it in, because the sealed secret can only be opened by the process that signs.
@@ -16737,7 +17007,7 @@ export interface components {
              *       "*"
              *     ]
              */
-            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
+            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "sri_sync.completed" | "sri_sync.failed" | "sri_sync.needs_verification" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
         };
         WebhookEndpointList: {
             /** @enum {string} */
@@ -16751,7 +17021,7 @@ export interface components {
         UpdateWebhookEndpoint: {
             /** Format: uri */
             url?: string;
-            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
+            events?: ("*" | "invoice.authorized" | "invoice.returned" | "invoice.not_authorized" | "invoice.annulled" | "credit_note.authorized" | "credit_note.returned" | "credit_note.not_authorized" | "credit_note.annulled" | "debit_note.authorized" | "debit_note.returned" | "debit_note.not_authorized" | "debit_note.annulled" | "withholding.authorized" | "withholding.returned" | "withholding.not_authorized" | "withholding.annulled" | "delivery_note.authorized" | "delivery_note.returned" | "delivery_note.not_authorized" | "delivery_note.annulled" | "purchase_settlement.authorized" | "purchase_settlement.returned" | "purchase_settlement.not_authorized" | "purchase_settlement.annulled" | "import.completed" | "import.failed" | "received_document.created" | "received_document.updated" | "sri_sync.completed" | "sri_sync.failed" | "sri_sync.needs_verification" | "series.created" | "series.gap_detected" | "series.duplicate_detected" | "series.collision_detected" | "series.gap_settled" | "series.updated" | "stock_level.fell_low" | "stock_level.ran_out" | "business.issuing_changed" | "contact.email_bounced" | "collection.recorded" | "collection.voided" | "invoice.withholding_applied" | "invoice.withholding_removed" | "invoice.collected" | "invoice.fell_overdue" | "quote.created" | "quote.updated" | "quote.sent" | "quote.accepted" | "quote.expired" | "quote.converted" | "quote.deleted")[];
             disabled?: boolean;
         };
         RotateWebhookSecret: {
@@ -17115,6 +17385,31 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        CreateSriSync: {
+            /**
+             * Format: date
+             * @description Start date (YYYY-MM-DD, Ecuador calendar). Omit to continue from the last synced date.
+             * @example 2026-10-01
+             */
+            from?: string;
+            /**
+             * Format: date
+             * @description End date (YYYY-MM-DD, Ecuador calendar). Capped at yesterday and up to 4 years per manual backfill (walked month by month).
+             * @example 2026-10-15
+             */
+            to?: string;
+            /** @description Bypass the queried-day ledger when no other sync run is already in progress (ignored for API keys). */
+            force?: boolean;
+        };
+        SriSyncRunList: {
+            /** @enum {string} */
+            object: "list";
+            data: components["schemas"]["SriSyncRun"][];
+            /** @description The next page (older); null if there are no more. */
+            next_cursor: string | null;
+            /** @description The previous page (newer); null on the first. */
+            prev_cursor: string | null;
         };
         Draft: {
             /** Format: uuid */
@@ -26673,7 +26968,7 @@ export interface operations {
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
                 "updated_at[lte]"?: string;
                 status?: "pending" | "succeeded" | "failed";
-                /** @description Only those of this event type, one of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`: an unknown one is `422 webhook_event_unknown`, as on the endpoint itself. */
+                /** @description Only those of this event type, one of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `sri_sync.completed`, `sri_sync.failed`, `sri_sync.needs_verification`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`: an unknown one is `422 webhook_event_unknown`, as on the endpoint itself. */
                 type?: string;
                 /** @description Only those of events about this resource, the `id` of their `data`: a document, a series, a stock level … */
                 resource_id?: string;
@@ -27463,7 +27758,7 @@ export interface operations {
             query?: {
                 /** @description The `id` of an event to start after, for a client that can't send `Last-Event-ID`: the cursor the stream's messages carry as their `id`. */
                 cursor?: string;
-                /** @description Only these event types, separated by commas, such as `invoice.authorized,invoice.returned`; every type when left out. One of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`. A `test` key can't ask for a received document's events (`422 event_not_in_test`): `test` keeps no received documents. */
+                /** @description Only these event types, separated by commas, such as `invoice.authorized,invoice.returned`; every type when left out. One of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `sri_sync.completed`, `sri_sync.failed`, `sri_sync.needs_verification`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`. A `test` key can't ask for a received document's events (`422 event_not_in_test`): `test` keeps no received documents. */
                 types?: string;
             };
             header?: {
@@ -29452,6 +29747,261 @@ export interface operations {
                 };
             };
             /** @description The import has already finished; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
+            409: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            422: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    ecListSriSyncRuns: {
+        parameters: {
+            query?: {
+                /** @description How many per page, from 1 to 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
+                cursor?: string;
+                /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
+                "created_at[gte]"?: string;
+                /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
+                "created_at[lte]"?: string;
+                /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
+                "updated_at[gte]"?: string;
+                /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
+                "updated_at[lte]"?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of sync runs */
+            200: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SriSyncRunList"];
+                };
+            };
+            /** @description The API key is missing or invalid */
+            401: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["KeyNotPermitted"];
+            404: components["responses"]["BusinessNotFound"];
+            /** @description A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing */
+            409: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            422: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    ecCreateSriSync: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
+                "idempotency-key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "from": "2026-10-01",
+                 *       "to": "2026-10-15"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateSriSync"];
+            };
+        };
+        responses: {
+            /** @description The queued or in-flight sync run */
+            202: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SriSyncRun"];
+                };
+            };
+            400: components["responses"]["BodyNotJson"];
+            /** @description The API key is missing or invalid */
+            401: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan does not include automatic SRI received-documents sync; `key_not_permitted`: your key's permission does not cover this operation, and the problem says which one is needed; a person's role or establishments don't allow it (`admin_role_required`, `role_not_permitted`, `establishment_not_allowed`), or their device doesn't (`device_invalid`, `device_point_mismatch`) */
+            403: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["BusinessNotFound"];
+            /** @description The business is not connected to SRI en línea, its password was rejected, or it is not in Producción; A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
+            409: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["BodyTooLarge"];
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            422: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    ecGetSriSyncRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync run */
+            200: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "sri_sync",
+                     *       "id": "019a0000-0000-7000-8000-000000000001",
+                     *       "business_id": "019a0000-0000-7000-8000-000000000002",
+                     *       "environment": "live",
+                     *       "from": "2026-10-01",
+                     *       "to": "2026-10-15",
+                     *       "status": "synced",
+                     *       "counts": {
+                     *         "found": 24,
+                     *         "stored": 20,
+                     *         "duplicates": 4,
+                     *         "skipped": 0,
+                     *         "failed": 0
+                     *       },
+                     *       "progress": {
+                     *         "completed_months": 1,
+                     *         "total_months": 1,
+                     *         "received_through": "2026-10"
+                     *       },
+                     *       "triggered_by": {
+                     *         "type": "schedule",
+                     *         "id": null
+                     *       },
+                     *       "started_at": "2026-10-16T07:20:05.000Z",
+                     *       "finished_at": "2026-10-16T07:20:42.000Z",
+                     *       "created_at": "2026-10-16T07:20:00.000Z",
+                     *       "updated_at": "2026-10-16T07:20:42.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SriSyncRun"];
+                };
+            };
+            /** @description The API key is missing or invalid */
+            401: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["KeyNotPermitted"];
+            /** @description There is no SRI sync run with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            404: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing */
             409: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
