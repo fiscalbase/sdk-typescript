@@ -148,7 +148,7 @@ export interface paths {
         };
         /**
          * Print a document as a shop receipt
-         * @description The document as a shop's receipt, for a thermal printer: everything the PDF prints, with its labels and in its order, laid out for a roll of the `width` and `columns` asked. Each line's price is before IVA, the access key prints as the digits of its number of authorization, and there is no barcode. It answers as soon as the document is numbered, without waiting for the SRI, and the SRI's time then prints once it has authorized it. A document the SRI returned or did not authorize is `409 document_not_authorized`. Two things the tax law sets are kept: a purchase settlement prints two copies, for the supplier to sign, and a Sandbox document says it has no tax validity while a live one does not. `text` is the receipt a console shows, `escpos` the bytes a thermal printer takes (code page 850, one cut per copy), and `pdf` the roll itself, for a browser's print dialog.
+         * @description Thermal shop receipt for the document, laid out for the requested `width` and `columns` with pre-IVA line prices, the access key as authorization number and no barcode. Available as soon as the document is numbered; SRI authorization time appears once authorized (`409 document_not_authorized` if returned or not authorized). Purchase settlements print two copies; Sandbox receipts state they have no tax validity. Formats: `text` (plain receipt), `escpos` (CP850 thermal printer bytes with cut) and `pdf` (printable roll).
          */
         get: operations["ecPrintDocumentTicket"];
         put?: never;
@@ -210,9 +210,9 @@ export interface paths {
         put?: never;
         /**
          * Issue invoice
-         * @description An invoice ("factura") records a sale. Its body needs the `buyer` (identified by `ruc`, `cedula`, `pasaporte` or `exterior`, or `consumidor_final` for a sale of at most USD 50), the `lines`, each with its taxes (one `iva`, and an `ice` or `irbpnr` where they apply), and the `payments`, which add up to the total (a single payment may leave out its amount). Fiscalbase computes every total from the lines. Look up codes with `GET /v1/ec/catalogs/{table}` (`payment_methods`, `iva_rates`, `ice`). To cancel or reduce an invoice later, issue a credit note; to add charges, a debit note.
+         * @description An invoice ("factura") records a sale. Send `buyer` (`ruc`, `cedula`, `pasaporte`, `exterior`, or `consumidor_final` up to USD 50), `lines` (each with one `iva`, plus `ice` or `irbpnr` when applicable) and `payments` matching the total (a single payment may omit `amount`). Fiscalbase computes totals. Look up codes at `GET /v1/ec/catalogs/{table}`. Adjust later with credit or debit notes.
          *
-         *     Issuing numbers the document, stores it and queues it to be signed and sent to the SRI, all at once: the issue date is today in Ecuador. The status then advances on its own (`pending`, `submitted`, then `authorized`, `returned` or `not_authorized`): the SRI's decision arrives on the event stream (`GET /v1/events`) and as a webhook, and retrieving the document shows it. A refused document says why in `sri_messages`, each with its `remedy`. Check the body first with `POST /v1/ec/invoices/preview`, which spends no number, and pass its `preview_id` to issue exactly what was previewed. The `Idempotency-Key` header is required (`422 idempotency_key_required` without it): a retry with the same key and body answers the first response, status included, without numbering another document.
+         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/invoices/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
          */
         post: operations["ecCreateInvoice"];
         delete?: never;
@@ -272,9 +272,9 @@ export interface paths {
         put?: never;
         /**
          * Issue credit note
-         * @description A credit note ("nota de crédito") cancels or reduces an authorized invoice: a return, a discount granted afterwards, a corrected price. Name the invoice in `modified_document`: by `document_id` when it was issued in Fiscalbase, and then the `buyer` may be left out and each line given as the invoice line's `code` with the `quantity` credited; or by `number` and `issue_date` for one issued elsewhere, with the `buyer` and the `lines` in full. Say why in `reason`. Its total can't exceed the invoice's `credit_balance`, and an invoice issued to `consumidor_final` takes no credit note.
+         * @description A credit note ("nota de crédito") cancels or reduces an authorized invoice. Reference it in `modified_document` (`document_id` if issued here, letting you omit `buyer` and send line `code` and `quantity`; otherwise `number`, `issue_date`, `buyer` and full `lines`) and state `reason`. Total cannot exceed `credit_balance`, and `consumidor_final` invoices take no credit note.
          *
-         *     Issuing numbers the document, stores it and queues it to be signed and sent to the SRI, all at once: the issue date is today in Ecuador. The status then advances on its own (`pending`, `submitted`, then `authorized`, `returned` or `not_authorized`): the SRI's decision arrives on the event stream (`GET /v1/events`) and as a webhook, and retrieving the document shows it. A refused document says why in `sri_messages`, each with its `remedy`. Check the body first with `POST /v1/ec/credit-notes/preview`, which spends no number, and pass its `preview_id` to issue exactly what was previewed. The `Idempotency-Key` header is required (`422 idempotency_key_required` without it): a retry with the same key and body answers the first response, status included, without numbering another document.
+         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/credit-notes/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
          */
         post: operations["ecCreateCreditNote"];
         delete?: never;
@@ -334,9 +334,9 @@ export interface paths {
         put?: never;
         /**
          * Issue debit note
-         * @description A debit note ("nota de débito") adds charges to an authorized invoice, such as late payment interest or expenses. Name the invoice in `modified_document` (by `document_id` when it was issued in Fiscalbase, otherwise by `number` and `issue_date`), and give the `buyer`, the `reasons` (each what is charged, its amount and its taxes) and the `payments`.
+         * @description A debit note ("nota de débito") adds charges (interest, expenses) to an authorized invoice. Reference it in `modified_document` (`document_id` if issued here, otherwise `number` and `issue_date`), and send `buyer`, `reasons` (each with description, amount and taxes) and `payments`.
          *
-         *     Issuing numbers the document, stores it and queues it to be signed and sent to the SRI, all at once: the issue date is today in Ecuador. The status then advances on its own (`pending`, `submitted`, then `authorized`, `returned` or `not_authorized`): the SRI's decision arrives on the event stream (`GET /v1/events`) and as a webhook, and retrieving the document shows it. A refused document says why in `sri_messages`, each with its `remedy`. Check the body first with `POST /v1/ec/debit-notes/preview`, which spends no number, and pass its `preview_id` to issue exactly what was previewed. The `Idempotency-Key` header is required (`422 idempotency_key_required` without it): a retry with the same key and body answers the first response, status included, without numbering another document.
+         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/debit-notes/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
          */
         post: operations["ecCreateDebitNote"];
         delete?: never;
@@ -396,9 +396,9 @@ export interface paths {
         put?: never;
         /**
          * Issue withholding
-         * @description A withholding receipt ("comprobante de retención") records what you, as the buyer, withhold of renta, IVA or ISD from a supplier's documents. Give the `supplier` and, in `support_documents`, each document withheld from (usually the supplier's invoice: its number, date, access key, `tax_support`, subtotal, total, taxes and payments) with its `withholdings`. `POST /v1/ec/withholding-suggestions` builds that entry from the invoice's access key, with the renta code and IVA percent that apply; `GET /v1/ec/catalogs/renta_withholdings`, `iva_withholdings` and `tax_support` explain the codes.
+         * @description A withholding receipt ("comprobante de retención") records renta, IVA or ISD withheld from supplier documents. Send `supplier` and `support_documents` (number, date, access key, `tax_support`, amounts, taxes, payments and `withholdings`). Optional `fiscal_period` (`YYYY-MM`) defaults to the support documents' issue month. `POST /v1/ec/withholding-suggestions` builds entries from an access key; `GET /v1/ec/catalogs/{table}` lists codes.
          *
-         *     Issuing numbers the document, stores it and queues it to be signed and sent to the SRI, all at once: the issue date is today in Ecuador. The status then advances on its own (`pending`, `submitted`, then `authorized`, `returned` or `not_authorized`): the SRI's decision arrives on the event stream (`GET /v1/events`) and as a webhook, and retrieving the document shows it. A refused document says why in `sri_messages`, each with its `remedy`. Check the body first with `POST /v1/ec/withholdings/preview`, which spends no number, and pass its `preview_id` to issue exactly what was previewed. The `Idempotency-Key` header is required (`422 idempotency_key_required` without it): a retry with the same key and body answers the first response, status included, without numbering another document.
+         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/withholdings/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
          */
         post: operations["ecCreateWithholding"];
         delete?: never;
@@ -458,9 +458,9 @@ export interface paths {
         put?: never;
         /**
          * Issue delivery note
-         * @description A delivery note ("guía de remisión") supports moving goods: it has no amounts. Give where the goods leave from (`origin_address`), the `carrier` and its vehicle `plate`, when the transport starts and ends (`transport_start` not before today), and the `recipients`, each with its address, why the goods move (`reason`), its `items` and, for a sale, the invoice behind it in `support_document`.
+         * @description A delivery note ("guía de remisión") supports moving goods and carries no amounts. Send `origin_address`, `carrier`, vehicle `plate`, transport dates (`transport_start` not before today) and `recipients`, each with address, `reason`, `items` and (for sales) the underlying invoice in `support_document`.
          *
-         *     Issuing numbers the document, stores it and queues it to be signed and sent to the SRI, all at once: the issue date is today in Ecuador. The status then advances on its own (`pending`, `submitted`, then `authorized`, `returned` or `not_authorized`): the SRI's decision arrives on the event stream (`GET /v1/events`) and as a webhook, and retrieving the document shows it. A refused document says why in `sri_messages`, each with its `remedy`. Check the body first with `POST /v1/ec/delivery-notes/preview`, which spends no number, and pass its `preview_id` to issue exactly what was previewed. The `Idempotency-Key` header is required (`422 idempotency_key_required` without it): a retry with the same key and body answers the first response, status included, without numbering another document.
+         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/delivery-notes/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
          */
         post: operations["ecCreateDeliveryNote"];
         delete?: never;
@@ -520,9 +520,9 @@ export interface paths {
         put?: never;
         /**
          * Issue purchase settlement
-         * @description A purchase settlement ("liquidación de compra") is issued by the buyer when the seller can't invoice, such as a person without a RUC. Give the `supplier`, the `lines` (IVA is the only tax it takes) and the `payments`. Renta and IVA withheld from such a purchase go on a withholding receipt.
+         * @description A purchase settlement ("liquidación de compra") is issued by the buyer when a seller cannot invoice, such as a person without a RUC. Send `supplier`, `lines` (IVA only) and `payments`. Record renta and IVA withholdings on a separate withholding receipt.
          *
-         *     Issuing numbers the document, stores it and queues it to be signed and sent to the SRI, all at once: the issue date is today in Ecuador. The status then advances on its own (`pending`, `submitted`, then `authorized`, `returned` or `not_authorized`): the SRI's decision arrives on the event stream (`GET /v1/events`) and as a webhook, and retrieving the document shows it. A refused document says why in `sri_messages`, each with its `remedy`. Check the body first with `POST /v1/ec/purchase-settlements/preview`, which spends no number, and pass its `preview_id` to issue exactly what was previewed. The `Idempotency-Key` header is required (`422 idempotency_key_required` without it): a retry with the same key and body answers the first response, status included, without numbering another document.
+         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/purchase-settlements/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
          */
         post: operations["ecCreatePurchaseSettlement"];
         delete?: never;
@@ -565,26 +565,6 @@ export interface paths {
          * @description Only for a `returned` or `not_authorized` document. The SRI receives the correction with the same number and the same access key: the document keeps both, gains a revision and goes back to `pending`. It requires an `Idempotency-Key`.
          */
         post: operations["ecResubmitPurchaseSettlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ec/invoices/{id}/returnable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What can still be returned of an invoice
-         * @description Each line the invoice sold and how much of it the credit notes already took, from the invoice and the credit notes that stand against it: what a return screen steps through. A credit note that returns more of a line than is left is refused (`credited_quantity_exceeds_left`). A credit note line is a return of an invoice line when it has the same `code` (or, without one, the same description) at the same unit price. Only an authorized invoice can be credited.
-         */
-        get: operations["ecGetInvoiceReturnable"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -705,58 +685,6 @@ export interface paths {
          * @description Changes the fields sent, each replacing what the product has: `taxes` and `additional_info` whole. `null` clears a field that may be empty. The product as it ends up must be one that could be added. A sale already issued keeps what it copied. `archived: true` takes the product off the catalog's lists, the barcode filter and the sale, and frees its barcode; `false` brings it back. A product is archived and never erased, since a document copies a product's fields and keeps no link to it: nothing says whether it was sold.
          */
         patch: operations["ecUpdateProduct"];
-        trace?: never;
-    };
-    "/v1/ec/product-categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the product categories
-         * @description How your key's business groups what it sells in its environment, newest first. Sort by `position` to show them in the order the business chose.
-         */
-        get: operations["ecListProductCategories"];
-        put?: never;
-        /**
-         * Add a product category
-         * @description Adds a category to group the catalog's products under: a name, unique in your business, and its place among the others.
-         */
-        post: operations["ecCreateProductCategory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ec/product-categories/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve a product category
-         * @description One category of the catalog by its id.
-         */
-        get: operations["ecGetProductCategory"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete a product category
-         * @description Deletes a category no product names, archived ones included: move them to another category or clear their `category_id` first.
-         */
-        delete: operations["ecDeleteProductCategory"];
-        options?: never;
-        head?: never;
-        /**
-         * Change a product category
-         * @description Changes a category's name or its place among the others: only what you send.
-         */
-        patch: operations["ecUpdateProductCategory"];
         trace?: never;
     };
     "/v1/ec/stock-levels": {
@@ -1031,19 +959,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ec/purchase-settlements/{id}/tax-support": {
+    "/v1/ec/received-documents/{id}/pdf": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
         /**
-         * Set a purchase settlement's tax support
-         * @description Classify an authorized purchase settlement for the ATS. Send null to use the associated withholding's tax support when available.
+         * Download a received document's RIDE PDF
+         * @description The A4 RIDE PDF rendered on demand from the stored SRI XML and cached in storage. `409` when its XML never arrived; `503` when the renderer is unavailable.
          */
-        put: operations["ecSetSettlementTaxSupport"];
+        get: operations["ecDownloadReceivedDocumentPdf"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1334,7 +1262,7 @@ export interface paths {
         put?: never;
         /**
          * Replay events to an endpoint
-         * @description Delivers again what the endpoint's business and environment told since `since`, of the types `types` names (every type the endpoint hears without it), each delivery's payload saying `replay: true`. Received documents come first, every one issued since that day however long ago, as `received_document.created` with the id derived from its access key; then every other event recorded since that day, in the order it happened, under its own id. Events are kept 90 days, so nothing older than that is replayed but received documents. A receiver that deduplicates by `webhook-id` sees an event delivered live and again as one. It runs in the background, one per endpoint at a time; the endpoint's `replay` shows its progress. Answers `202` with the replay.
+         * @description Replays events from `since` onward for the requested `types` (or all subscribed types), marking each payload `replay: true`. Received documents issued since `since` replay first as `received_document.created` (any age); other events follow in order from the 90-day retention window with their original `webhook-id` for deduplication. Runs asynchronously, one replay per endpoint at a time (`409 replay_running`); check progress on the endpoint's `replay` field. Answers `202`.
          */
         post: operations["replayWebhookEndpoint"];
         delete?: never;
@@ -1352,9 +1280,9 @@ export interface paths {
         };
         /**
          * Stream events
-         * @description Your key's business's events in its environment, as [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), from the moment it opens: the same events, in the same envelope, as the webhooks POST, except that the agent a person connected hears only the events whose `data` the person reads through that resource's own `GET`, with their role and their establishments (`id`, `type`, `api_version`, `timestamp`, `data`, the resource as its `GET` answers it; every type and its `data` is in the document's `webhooks`). Each event is one message whose `data` is that JSON and whose `id` is the event's; they come in the order they were stored. A `read_only` key opens it too.
+         * @description Streams your business's events as [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) in the same JSON envelope as webhooks (`id`, `type`, `api_version`, `timestamp`, `data`). Available to `read_only` keys too.
          *
-         *     Resume with `Last-Event-ID`, which an `EventSource` sends by itself when it reconnects, or with `cursor`: the events after that one are sent first, from those kept (90 days), then the new ones. A stream opened without either starts after the business's newest event, whose `id` it sends first with no message, so a client that hears nothing still resumes from there. A comment line every 18 seconds keeps it open; after about 90 seconds it ends, with `retry: 1000`, and the client opens it again from its last event. A key holds at most 5 open at once: one more is `429 event_streams_exhausted` with `Retry-After`.
+         *     Resume with `Last-Event-ID` or `cursor` to replay events kept for 90 days before live delivery; without either, it starts after the newest event and sends its `id` first. Heartbeats arrive every 18 seconds; streams close after about 90 seconds with `retry: 1000` for automatic reconnect. Maximum 5 open streams per key (`429 event_streams_exhausted`).
          */
         get: operations["streamEvents"];
         put?: never;
@@ -1374,7 +1302,7 @@ export interface paths {
         };
         /**
          * Retrieve an event
-         * @description One event of your key's business in its environment, in the envelope its webhook delivery and the stream carried: for a receiver that lost a delivery, or wants to check one it got against what was sent. The agent a person connected reads only an event whose `data` the person reads through that resource's own `GET`; any other is `404 event_not_found`. Events are kept 90 days.
+         * @description One event of your key's business in its environment, with the envelope fields its webhook delivery and the stream carried plus `object: "event"`: for a receiver that lost a delivery, or wants to check one it got against what was sent. The agent a person connected reads only an event whose `data` the person reads through that resource's own `GET`; any other is `404 event_not_found`. Events are kept 90 days.
          */
         get: operations["getEvent"];
         put?: never;
@@ -1405,30 +1333,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ec/businesses/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a business
-         * @description The business with its `kind` and its current certificate, if it has one. Its `issuing` says whether it issues in `live` now and, when it doesn't, what it lacks.
-         */
-        get: operations["ecGetBusiness"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update a business
-         * @description What the business's documents print: its trade name, its head office's address and contact, the address replies go to, the footer and its resolutions. Only the fields you send change. The legal name, the regime and whether it keeps accounting come from the SRI registry and cannot be edited (`422`). Documents already issued keep the data they were signed with.
-         */
-        patch: operations["ecUpdateBusiness"];
-        trace?: never;
-    };
     "/v1/ec/series": {
         parameters: {
             query?: never;
@@ -1444,7 +1348,7 @@ export interface paths {
         put?: never;
         /**
          * Open a series
-         * @description Opens a Fiscalbase series in your key's environment. Outside `sandbox`, the establishment must be listed as open for the RUC in the SRI registry; its address comes from there. At a live business a key or an agent opens a series only at an emission point the business already has (`GET /v1/ec/emission-points`): a new emission point is a person's to open, in the console (`422 emission_point_not_open` at `emission_point`). One already there is `409 series_exists`, with its `series_id`. An emission point another system used in the last 24 months is `409 series_used_elsewhere`, with `suggested_establishment` and `suggested_emission_point`, and the other system's `series_id` when its series of the type is there: a person takes that one over in the console, in Sucursales y cajas. Send an `Idempotency-Key` to retry safely. At a live business, a series turned on at an establishment where it issues nowhere yet counts toward its plan's establishments: past them it is `402 plan_limit` (`establishment_limit_reached`, with `limit` and the `plan` that allows more); establishments it already issues at are never refused.
+         * @description Opens a Fiscalbase series in your key's environment. Outside `sandbox`, the establishment must be open in the SRI registry. On a live business, API keys can only open series at existing emission points (`GET /v1/ec/emission-points`; `422 emission_point_not_open` otherwise). Returns `409 series_exists` (with `series_id`) if already open, or `409 series_used_elsewhere` (with suggested point) if another system used it in the last 24 months. New live establishments count toward plan limits (`402 establishment_limit_reached`); SRI outages return `503 registry_unavailable`. Send `Idempotency-Key` to retry safely.
          */
         post: operations["ecCreateSeries"];
         delete?: never;
@@ -1472,7 +1376,7 @@ export interface paths {
         head?: never;
         /**
          * Activate, deactivate or advance a series
-         * @description Changes a Fiscalbase series: `active` turns it on or off, and `next_number` moves its numbering forward, like the initial sequence number of the SRI's Facturador, to continue after the last number another system used (`422` at `next_number` if the series already handed it out). Send either or both. Documents already numbered keep their number. Only a Fiscalbase series (`409 series_not_fiscalbase` for another system's). Turning one on outside `sandbox` checks that the SRI still lists its establishment as open. At a live business, a series turned on at an establishment where it issues nowhere yet counts toward its plan's establishments: past them it is `402 plan_limit` (`establishment_limit_reached`, with `limit` and the `plan` that allows more); establishments it already issues at are never refused. `series.updated` says what changed.
+         * @description Updates a Fiscalbase series (`409 series_not_fiscalbase` for other systems'): toggle `active`, advance `next_number` forward (`422 next_number_taken` if already issued), or both. Already-numbered documents keep their numbers. Activating outside `sandbox` verifies the establishment is open in the SRI registry (`503 registry_unavailable` on outage). On live businesses, activating at a new establishment counts toward plan limits (`402 establishment_limit_reached`). Emits `series.updated` with changed fields.
          */
         patch: operations["ecUpdateSeries"];
         trace?: never;
@@ -1592,7 +1496,7 @@ export interface paths {
         put?: never;
         /**
          * Import documents
-         * @description Upload your key's business's authorized documents as `multipart/form-data`, or as JSON with each file in base64 for a client that can't send a form: XML, ZIP or the SRI's key listings, issued and received alike. What the business issued (its history from a previous system) becomes its documents, its numbering moving past them; what another RUC issued to it goes to its received documents (`received`), in `live`, checked against the issuer's signature and the SRI, or in `sandbox`, where any well-formed XML addressed to the business is kept unchecked, as `unconfirmed` and with no tax validity. They are stored and queued: it answers `201` with the import in `queued`. Retrieve it or wait for the `import.completed` event. The same files while their import is still running return that import with `200`, and a repeated `Idempotency-Key` answers the first response again.
+         * @description Uploads authorized documents as `multipart/form-data` or base64 JSON: XML, ZIP or SRI key listings, issued and received together. Documents issued by your business become imported history and advance numbering; those issued to it become received documents (verified against signature and SRI in `live`; kept `unconfirmed` in `sandbox`). Answers `201` with status `queued`; poll or wait for `import.completed`. Uploading the same files while running returns `200` with the active import; reusing `Idempotency-Key` replays the first response.
          */
         post: operations["ecCreateImport"];
         delete?: never;
@@ -1661,7 +1565,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ec/sri-sync": {
+    "/v1/ec/sri/sync-runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -1685,7 +1589,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ec/sri-sync/{id}": {
+    "/v1/ec/sri/sync-runs/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1863,26 +1767,6 @@ export interface paths {
          * @description Records that your customer took it: only a `draft` or a `sent` one still valid. Tells `quote.accepted`.
          */
         post: operations["ecAcceptQuote"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ec/quotes/{id}/duplicate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Duplicate a quote
-         * @description A new `draft` with the same document and `metadata`, numbered next, dated today and valid as many days as the original was. Tells `quote.created`.
-         */
-        post: operations["ecDuplicateQuote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8434,7 +8318,7 @@ export interface components {
         });
         SriSyncRun: {
             /** @enum {string} */
-            object: "sri_sync";
+            object: "sri_sync_run";
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -8819,6 +8703,16 @@ export interface components {
             special_taxpayer_resolution: string | null;
             withholding_agent_resolution: string | null;
             large_taxpayer_resolution: string | null;
+            /**
+             * @description `verified` when confirmed against the SRI registry, `pending` when registered manually during an SRI outage and awaiting async verification, or `attention` when the SRI later reported an issue (`registry_issue`).
+             * @enum {string}
+             */
+            registry_status: "verified" | "pending" | "attention";
+            /**
+             * @description Why async SRI verification flagged a manually registered business (`ruc_not_registered`, `ruc_not_active`, or `ruc_flagged`); null unless `registry_status` is `attention`.
+             * @enum {string|null}
+             */
+            registry_issue: "ruc_not_registered" | "ruc_not_active" | "ruc_flagged" | null;
             /** @description The certificate that signs `test` and `live` documents: the most recent one you uploaded, while it is still valid; null if it is missing or expired, and then nothing is issued in `test` or `live`, even if an earlier one is still valid. */
             certificate: components["schemas"]["Certificate"] | null;
             issuing: components["schemas"]["BusinessIssuing"];
@@ -9474,9 +9368,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -9490,9 +9384,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -9505,9 +9399,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -9520,7 +9414,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -10224,9 +10118,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -10240,9 +10134,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -10255,9 +10149,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -10270,7 +10164,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -10714,9 +10608,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -10730,9 +10624,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -10745,9 +10639,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -10760,7 +10654,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -10915,9 +10809,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -10931,9 +10825,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -10946,9 +10840,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -10961,7 +10855,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -11274,9 +11168,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -11290,9 +11184,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -11305,9 +11199,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -11320,7 +11214,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -11471,9 +11365,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -11487,9 +11381,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -11502,9 +11396,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -11517,7 +11411,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -11721,9 +11615,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -11737,9 +11631,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -11752,9 +11646,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -11767,7 +11661,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -12055,9 +11949,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -12071,9 +11965,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -12086,9 +11980,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -12101,7 +11995,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -12284,6 +12178,11 @@ export interface components {
          *     }
          */
         CreateWithholding: {
+            /**
+             * @description Fiscal period (YYYY-MM); defaults to support docs' shared issue month or withholding's issue month.
+             * @example 2026-11
+             */
+            fiscal_period?: string;
             supplier: {
                 /**
                  * @description A RUC, the 13-digit number of the taxpayer registry.
@@ -12297,9 +12196,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -12313,9 +12212,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -12328,9 +12227,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -12343,7 +12242,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -12602,7 +12501,7 @@ export interface components {
                      *     - `346C`: Self-withholding on mining or selling minerals and other goods (0 % to 10 %).
                      *     - `346D`: Self-withholding on the sale of forest products (0 % or 10 %).
                      *
-                     *     `GET /v1/ec/catalogs/renta_withholdings` gives each one's percent on a date. `POST /v1/ec/withholding-suggestions` suggests the code and the IVA percent for a supplier's invoice. A payment to a non-resident takes one of the catalog's codes 500 to 525 (501 business services, 501A technical services and royalties, 509 licences…), only on a support with `foreign_payment`, with its `percent`: 25, or 37 to a tax haven or preferential regime (NAC-DGERCGC26-00000009 art. 4), or a treaty's. Another code of the ATS catalog is accepted with its `percent`.
+                     *     `GET /v1/ec/catalogs/renta_withholdings` gives rates; `POST /v1/ec/withholding-suggestions` suggests renta/IVA for an invoice. Non-resident codes 500–525 (501 services, 501A technical/royalties, 509 licences…) require `foreign_payment` and `percent` (25, 37 for tax havens per NAC-DGERCGC26-00000009 art. 4, or treaty). Other ATS codes require `percent`.
                      */
                     code: string;
                     /** @description Taxable base of the withholding. */
@@ -12632,7 +12531,7 @@ export interface components {
                     /** @enum {string} */
                     tax: "iva";
                     /**
-                     * @description IVA withholding (tabla 20), as a share of the IVA the support document charged; which one applies depends on who sells what to whom (NAC-DGERCGC20-00000061):
+                     * @description IVA withholding (tabla 20), share of support IVA by buyer/seller/item (NAC-DGERCGC20-00000061):
                      *
                      *     - `iva_10` (`9`): Withholds 10 % of the IVA: goods bought from a special taxpayer ("contribuyente especial").
                      *     - `iva_20` (`10`): Withholds 20 % of the IVA: services bought from a special taxpayer.
@@ -13123,6 +13022,11 @@ export interface components {
         };
         /** @description The corrected document. Its number, access key and issue date do not change. */
         ResubmitWithholding: {
+            /**
+             * @description Fiscal period (YYYY-MM); defaults to support docs' shared issue month or withholding's issue month.
+             * @example 2026-11
+             */
+            fiscal_period?: string;
             supplier: {
                 /**
                  * @description A RUC, the 13-digit number of the taxpayer registry.
@@ -13136,9 +13040,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -13152,9 +13056,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -13167,9 +13071,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -13182,7 +13086,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -13441,7 +13345,7 @@ export interface components {
                      *     - `346C`: Self-withholding on mining or selling minerals and other goods (0 % to 10 %).
                      *     - `346D`: Self-withholding on the sale of forest products (0 % or 10 %).
                      *
-                     *     `GET /v1/ec/catalogs/renta_withholdings` gives each one's percent on a date. `POST /v1/ec/withholding-suggestions` suggests the code and the IVA percent for a supplier's invoice. A payment to a non-resident takes one of the catalog's codes 500 to 525 (501 business services, 501A technical services and royalties, 509 licences…), only on a support with `foreign_payment`, with its `percent`: 25, or 37 to a tax haven or preferential regime (NAC-DGERCGC26-00000009 art. 4), or a treaty's. Another code of the ATS catalog is accepted with its `percent`.
+                     *     `GET /v1/ec/catalogs/renta_withholdings` gives rates; `POST /v1/ec/withholding-suggestions` suggests renta/IVA for an invoice. Non-resident codes 500–525 (501 services, 501A technical/royalties, 509 licences…) require `foreign_payment` and `percent` (25, 37 for tax havens per NAC-DGERCGC26-00000009 art. 4, or treaty). Other ATS codes require `percent`.
                      */
                     code: string;
                     /** @description Taxable base of the withholding. */
@@ -13471,7 +13375,7 @@ export interface components {
                     /** @enum {string} */
                     tax: "iva";
                     /**
-                     * @description IVA withholding (tabla 20), as a share of the IVA the support document charged; which one applies depends on who sells what to whom (NAC-DGERCGC20-00000061):
+                     * @description IVA withholding (tabla 20), share of support IVA by buyer/seller/item (NAC-DGERCGC20-00000061):
                      *
                      *     - `iva_10` (`9`): Withholds 10 % of the IVA: goods bought from a special taxpayer ("contribuyente especial").
                      *     - `iva_20` (`10`): Withholds 20 % of the IVA: services bought from a special taxpayer.
@@ -13820,7 +13724,7 @@ export interface components {
                 name: string;
                 address: string;
                 /** Format: email */
-                email: string;
+                email?: string;
                 /** @description Why the goods move to this recipient (`motivoTraslado`), in free text: the SRI has no codes for it. Usually "Venta", "Compra", "Traslado entre establecimientos", "Devolución" or "Consignación". */
                 reason: string;
                 route?: string;
@@ -14056,7 +13960,7 @@ export interface components {
                 name: string;
                 address: string;
                 /** Format: email */
-                email: string;
+                email?: string;
                 /** @description Why the goods move to this recipient (`motivoTraslado`), in free text: the SRI has no codes for it. Usually "Venta", "Compra", "Traslado entre establecimientos", "Devolución" or "Consignación". */
                 reason: string;
                 route?: string;
@@ -14217,9 +14121,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -14233,9 +14137,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -14248,9 +14152,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -14263,7 +14167,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -14752,9 +14656,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -14768,9 +14672,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -14783,9 +14687,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -14798,7 +14702,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -15084,40 +14988,6 @@ export interface components {
                 outcome: "authorized" | "returned" | "not_authorized" | "delayed" | "sequence_taken";
             };
         };
-        Returnable: {
-            /** @enum {string} */
-            object: "returnable";
-            /** Format: uuid */
-            invoice_id: string;
-            /**
-             * @description The ISO 4217 code of its amounts' currency.
-             * @example USD
-             */
-            currency: string;
-            /** @description The invoice's `credit_balance`, which caps a credit note by amount whatever its lines say. `null` for an invoice issued to `consumidor_final`, which takes no credit note. */
-            credit_balance: string | null;
-            lines: components["schemas"]["ReturnableLine"][];
-        };
-        ReturnableLine: {
-            /**
-             * Format: uuid
-             * @description The catalog product named by the original invoice line, when recorded.
-             */
-            product_id: string | null;
-            /** @description Its position among the invoice's `lines`, from 0. */
-            line_index: number;
-            /** @description The line's `code`: what a credit note names it by. A line without one can only be credited in full, with the line typed out. */
-            code: string | null;
-            description: string;
-            unit: string | null;
-            /** @description Before IVA. A credit note line at another price is a correction of a price, not a return, and takes nothing from the quantity left. */
-            unit_price: string;
-            quantity_sold: string;
-            /** @description What the credit notes that stand against the invoice returned of it: the authorized ones and those still on their way to the SRI. */
-            quantity_returned: string;
-            /** @description `quantity_sold` less `quantity_returned`. */
-            quantity_left: string;
-        };
         Taxpayer: {
             /** @enum {string} */
             object: "taxpayer";
@@ -15221,8 +15091,14 @@ export interface components {
             /** @description `true` archives it: it leaves the lists and the suggestions, and keeps its documents. `false` brings an archived one back. Issuing to them again leaves it archived. */
             archived?: boolean;
         };
-        ProductList: components["schemas"]["ProductPage"] & {
-            fallback?: components["schemas"]["ProductPage"];
+        ProductList: {
+            /** @enum {string} */
+            object: "list";
+            data: components["schemas"]["Product"][];
+            /** @description The next page (older); null if there are no more. */
+            next_cursor: string | null;
+            /** @description The previous page (newer); null on the first. */
+            prev_cursor: string | null;
         };
         Product: {
             /** Format: uuid */
@@ -15302,8 +15178,6 @@ export interface components {
                 name: string;
                 value: string;
             }[];
-            /** Format: uuid */
-            category_id: string | null;
             favorite: boolean;
             position: number;
             image: {
@@ -15321,7 +15195,7 @@ export interface components {
             tracks_stock: boolean;
             /** @description Its stock, when it tracks it and the business keeps its inventory on a plan that includes it; `null` otherwise. `GET /v1/ec/stock-levels?product_id=` lists it per establishment. */
             stock: {
-                /** @description What the establishments you reach hold together; the one `Fiscalbase-Establishment` names, from the console. */
+                /** @description What the business's establishments hold together. */
                 on_hand: string;
                 /** @enum {string} */
                 status: "in_stock" | "low" | "out" | "negative";
@@ -15335,15 +15209,6 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
-        };
-        ProductPage: {
-            /** @enum {string} */
-            object: "list";
-            data: components["schemas"]["Product"][];
-            /** @description The next page (older); null if there are no more. */
-            next_cursor: string | null;
-            /** @description The previous page (newer); null on the first. */
-            prev_cursor: string | null;
         };
         CreateProduct: {
             /** @description What the line sells (`descripcion`), on one line. */
@@ -15416,11 +15281,6 @@ export interface components {
                 name: string;
                 value: string;
             }[];
-            /**
-             * Format: uuid
-             * @description A product category of the same business and environment.
-             */
-            category_id?: string;
             /**
              * @description Whether it shows on the sale screen's first page.
              * @default false
@@ -15508,11 +15368,6 @@ export interface components {
                 name: string;
                 value: string;
             }[];
-            /**
-             * Format: uuid
-             * @description A product category of the same business and environment.
-             */
-            category_id?: string | null;
             /** @description Whether it shows on the sale screen's first page. */
             favorite?: boolean;
             /** @description Where it sits among the favourites, from the smallest. */
@@ -15523,48 +15378,6 @@ export interface components {
             tracks_stock?: boolean;
             /** @description `true` archives it: it leaves the products for sale and its barcode is free again. `false` brings an archived one back, unless another product for sale has taken its barcode. */
             archived?: boolean;
-        };
-        ProductCategoryList: {
-            /** @enum {string} */
-            object: "list";
-            data: components["schemas"]["ProductCategory"][];
-            /** @description The next page (older); null if there are no more. */
-            next_cursor: string | null;
-            /** @description The previous page (newer); null on the first. */
-            prev_cursor: string | null;
-        };
-        ProductCategory: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            object: "product_category";
-            /** Format: uuid */
-            business_id: string;
-            /** @enum {string} */
-            environment: "sandbox" | "test" | "live";
-            /** @example Bebidas */
-            name: string;
-            /** @description Where it sits among the categories, from the smallest. */
-            position: number;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        CreateProductCategory: {
-            /** @description What the category is called, up to 60 characters. */
-            name: string;
-            /**
-             * @description Where it sits among the categories, from the smallest.
-             * @default 0
-             */
-            position?: number;
-        };
-        UpdateProductCategory: {
-            /** @description What the category is called, up to 60 characters. */
-            name?: string;
-            /** @description Where it sits among the categories, from the smallest. */
-            position?: number;
         };
         StockLevelList: {
             /** @enum {string} */
@@ -15918,7 +15731,7 @@ export interface components {
         };
         AtsDocument: {
             /**
-             * @description Which records hold it: a document your business issued (`GET /v1/ec/{type}s/{id}`), or one it received (`GET /v1/ec/received-documents/{id}`).
+             * @description Which records hold it: a document your business issued (`GET /v1/ec/documents/{id}`), or one it received (`GET /v1/ec/received-documents/{id}`).
              * @enum {string}
              */
             object: "document" | "received_document";
@@ -16327,7 +16140,7 @@ export interface components {
                      *     - `346C`: Self-withholding on mining or selling minerals and other goods (0 % to 10 %).
                      *     - `346D`: Self-withholding on the sale of forest products (0 % or 10 %).
                      *
-                     *     `GET /v1/ec/catalogs/renta_withholdings` gives each one's percent on a date. `POST /v1/ec/withholding-suggestions` suggests the code and the IVA percent for a supplier's invoice. A payment to a non-resident takes one of the catalog's codes 500 to 525 (501 business services, 501A technical services and royalties, 509 licences…), only on a support with `foreign_payment`, with its `percent`: 25, or 37 to a tax haven or preferential regime (NAC-DGERCGC26-00000009 art. 4), or a treaty's. Another code of the ATS catalog is accepted with its `percent`.
+                     *     `GET /v1/ec/catalogs/renta_withholdings` gives rates; `POST /v1/ec/withholding-suggestions` suggests renta/IVA for an invoice. Non-resident codes 500–525 (501 services, 501A technical/royalties, 509 licences…) require `foreign_payment` and `percent` (25, 37 for tax havens per NAC-DGERCGC26-00000009 art. 4, or treaty). Other ATS codes require `percent`.
                      */
                     code: string;
                     /** @description Taxable base of the withholding. */
@@ -16357,7 +16170,7 @@ export interface components {
                     /** @enum {string} */
                     tax: "iva";
                     /**
-                     * @description IVA withholding (tabla 20), as a share of the IVA the support document charged; which one applies depends on who sells what to whom (NAC-DGERCGC20-00000061):
+                     * @description IVA withholding (tabla 20), share of support IVA by buyer/seller/item (NAC-DGERCGC20-00000061):
                      *
                      *     - `iva_10` (`9`): Withholds 10 % of the IVA: goods bought from a special taxpayer ("contribuyente especial").
                      *     - `iva_20` (`10`): Withholds 20 % of the IVA: services bought from a special taxpayer.
@@ -16791,7 +16604,7 @@ export interface components {
                 type: "api_key";
                 id: string;
                 /**
-                 * @description What the key may do: `full`, everything its environment allows; `read_only`, only reading. A call the key may not make answers `403 key_not_permitted`.
+                 * @description What the key may do: `full`, everything its environment allows; `read_only`, only reading. A call the key may not make answers `403` (`type: "key_not_permitted"`, `code: "key_permission_insufficient"`).
                  * @enum {string}
                  */
                 permission: "read_only" | "full";
@@ -17048,6 +16861,8 @@ export interface components {
             types?: string[];
         };
         Event: {
+            /** @enum {string} */
+            object: "event";
             /**
              * Format: uuid
              * @description The event's id, the `webhook-id` of its deliveries.
@@ -17070,42 +16885,6 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        UpdateBusiness: {
-            /** @description Never changed here: the legal name is the SRI registry's, in `sandbox` as in `live`, so sending it is `422 registry_field_locked`. A person takes the registry's again in the console, in Negocio. */
-            legal_name?: string;
-            /**
-             * @description The SRI registry's, like `legal_name`: `422`.
-             * @enum {string}
-             */
-            regime?: "general" | "rimpe_emprendedor" | "rimpe_negocio_popular";
-            /** @description The SRI registry's, like `legal_name`: `422`. */
-            keeps_accounting?: boolean;
-            trade_name?: string | null;
-            head_office_address?: string;
-            /**
-             * @description The head office's phone number. It is printed on the PDF; the SRI's XML does not carry it.
-             * @example +593 2 555 0100
-             */
-            head_office_phone?: string | null;
-            /**
-             * @description The head office's email. It is printed on the PDF; the SRI's XML does not carry it.
-             * @example facturacion@andina.example
-             */
-            head_office_email?: string | null;
-            /**
-             * @description Where your customers' replies go when they answer an email from Fiscalbase: it is sent as Reply-To. Without it, they reply to Fiscalbase's sender.
-             * @example ayuda@andina.example
-             */
-            reply_to_email?: string | null;
-            /**
-             * @description A line printed at the foot of every PDF and of the emails to your customers. The SRI's XML does not carry it.
-             * @example Gracias por su compra
-             */
-            footer_legend?: string | null;
-            special_taxpayer_resolution?: string | null;
-            withholding_agent_resolution?: string | null;
-            large_taxpayer_resolution?: string | null;
-        };
         SeriesList: {
             /** @enum {string} */
             object: "list";
@@ -17120,6 +16899,7 @@ export interface components {
             type: "invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement";
             establishment: string;
             emission_point: string;
+            /** @description Address of the establishment. Outside `sandbox`, defaults to the address registered at the SRI when omitted. */
             establishment_address?: string;
             /**
              * @description A name for the establishment, which is not printed on documents. All the establishment's series share it: it is stored on each one.
@@ -17127,7 +16907,7 @@ export interface components {
              */
             establishment_name?: string;
             /**
-             * @description A name for the emission point, which is not printed.
+             * @description A name for the emission point, not printed on documents. Sets the name when creating a sandbox point or when an existing point has none.
              * @example Mostrador
              */
             emission_point_name?: string;
@@ -17399,8 +17179,6 @@ export interface components {
              * @example 2026-10-15
              */
             to?: string;
-            /** @description Bypass the queried-day ledger when no other sync run is already in progress (ignored for API keys). */
-            force?: boolean;
         };
         SriSyncRunList: {
             /** @enum {string} */
@@ -17431,14 +17209,6 @@ export interface components {
             };
             /** @enum {string} */
             source: "composer" | "counter";
-            /** Format: uuid */
-            collection_device_id?: string | null;
-            handoff?: {
-                /** Format: uuid */
-                device_id: string;
-                /** Format: uuid */
-                offer_id: string;
-            } | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -17480,7 +17250,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
-             * @description Where the draft started. A counter draft uses the paired device's cash shift when reopened in the console.
+             * @description Where the draft started.
              * @default composer
              * @enum {string}
              */
@@ -17612,9 +17382,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description An Ecuadorian identity card number, 10 digits ("cédula").
@@ -17628,9 +17398,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A passport number.
@@ -17643,9 +17413,9 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
-                email: string;
+                email?: string;
             } | {
                 /**
                  * @description A foreign identification other than a passport.
@@ -17658,7 +17428,7 @@ export interface components {
                 address?: string;
                 /**
                  * Format: email
-                 * @description Where the document is emailed once authorized, in Pruebas and Producción (Sandbox emails no document, but still requires it); the recipient's portal also signs in with it. Optional for `exterior`: without one the document is not emailed.
+                 * @description Optional. Where the document is emailed once authorized (never in Sandbox); omit if none. Also signs into the recipient portal.
                  */
                 email?: string;
             };
@@ -18069,7 +17839,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Your key's permission does not cover this operation (`key_not_permitted`): the problem says which one is needed. A `read_only` key can only read. A person's call is refused what their role or establishments don't allow (`admin_role_required`, `role_not_permitted`, `establishment_not_allowed`), and what their device doesn't (`device_invalid`, `device_point_mismatch`). */
+        /** @description Your key's permission does not cover this operation (`type: "key_not_permitted"`, `code: "key_permission_insufficient"`): the problem says which one is needed. A `read_only` key can only read. */
         KeyNotPermitted: {
             headers: {
                 [name: string]: unknown;
@@ -18078,35 +17848,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description `Fiscalbase-Business` names no business of yours (`business_not_found`) */
-        BusinessNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description A header the call sends is not valid: `Fiscalbase-Environment`, `Fiscalbase-Business` (`business_required` where the operation acts for a business), `Fiscalbase-Emission-Point` (`emission_point_not_found`) or `Fiscalbase-Establishment` (`establishment_not_found`) */
+        /** @description A header the call sends is not valid, such as `Fiscalbase-Emission-Point` (`emission_point_not_found`) */
         HeaderNotValid: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description An API key, which this operation refuses (`person_required`): only a person, or the agent they connected, calls it. A person's call is refused what their role or establishments don't allow (`admin_role_required`, `role_not_permitted`, `establishment_not_allowed`), and what their device doesn't (`device_invalid`, `device_point_mismatch`). */
-        PersonRequired: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description Only an operator calls this */
-        OperatorRequired: {
             headers: {
                 [name: string]: unknown;
             };
@@ -18175,18 +17918,27 @@ export interface components {
     parameters: {
         /** @description How many per page, from 1 to 100. */
         Limit: number;
+        /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
+        CreatedAtGte: string;
+        /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
+        CreatedAtLte: string;
+        /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
+        UpdatedAtLte: string;
         /** @description Only those whose `metadata` has exactly these pairs, for example `metadata[order_id]=5812345678901`. Up to 20; all must match. */
         Metadata: {
             [key: string]: string;
         };
+        /** @description The resource UUID. */
         Id: string;
-        FiscalbaseDraft: string;
-        FiscalbaseCashShift: string | "none";
+        /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
+        IdempotencyKeyOptional: string;
+        /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+        IdempotencyKeyRequired: string;
         /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
         FiscalbaseEmissionPoint: string;
-        ProductId: string;
         /** @description The month, `yyyy-mm`. A RIMPE business files by semester: name it by its last month, `yyyy-06` or `yyyy-12`. */
         Period: string;
+        /** @description The webhook delivery UUID. */
         DeliveryId: string;
     };
     requestBodies: never;
@@ -18223,7 +17975,9 @@ export interface operations {
                 emission_point_id?: string | string[];
                 /** @description Searches words in the number (`001-001-000000123`), the access key, the name of whoever appears on the document (ignoring case and accents) or the start of their identification. Each word must appear somewhere; it combines with the other filters. */
                 q?: string;
+                /** @description Only documents issued on or after this day (YYYY-MM-DD). */
                 "issue_date[gte]"?: string;
+                /** @description Only documents issued on or before this day (YYYY-MM-DD). */
                 "issue_date[lte]"?: string;
                 /** @description Only invoices whose `receivable` is in this state: `open` (still owed) or `collected`. */
                 receivable?: "open" | "collected";
@@ -18231,10 +17985,14 @@ export interface operations {
                 overdue?: "true" | "false";
                 /** @description Only invoices still owed whose next due date is this day or earlier. */
                 "next_due_date[lte]"?: string;
-                "created_at[gte]"?: string;
-                "created_at[lte]"?: string;
+                /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
+                /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
+                /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
-                "updated_at[lte]"?: string;
+                /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
                 /** @description `total_count` adds where the page sits among the documents the filters select: `total_count` and `offset`. Leave it out when you only page. */
                 include?: "total_count";
                 /** @description Only these types, by their `object`; repeat it for several (`type=invoice&type=credit_note`). Without it, all of them. */
@@ -18271,8 +18029,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18291,6 +18048,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -18478,7 +18236,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18489,7 +18247,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18511,16 +18269,17 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -18550,7 +18309,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18561,7 +18320,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18580,9 +18339,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -18782,7 +18542,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18805,7 +18565,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18823,10 +18583,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -18867,7 +18628,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18889,7 +18650,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18908,9 +18669,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -18951,7 +18713,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18963,7 +18725,7 @@ export interface operations {
                 };
             };
             409: components["responses"]["IdempotencyKeyReused"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -18992,9 +18754,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -19036,7 +18799,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19059,7 +18822,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19089,6 +18852,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -19120,7 +18884,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19142,7 +18906,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid: a width or format this API doesn't serve, columns that don't fit the roll, or a cashier or amount written as a line break or an XML character; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid: a width or format this API doesn't serve, columns that don't fit the roll, or a cashier or amount written as a line break or an XML character; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19161,6 +18925,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -19190,7 +18955,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id, or the file is no longer in storage; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id, or the file is no longer in storage */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19212,7 +18977,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19231,6 +18996,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -19260,7 +19026,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id, or the file is no longer in storage; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id, or the file is no longer in storage */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19282,7 +19048,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19303,10 +19069,8 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-draft"?: components["parameters"]["FiscalbaseDraft"];
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
@@ -19376,7 +19140,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/invoices/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -19566,7 +19330,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You cannot issue yet (a business, numbering or certificate is missing), or the body isn't the one `preview_id` previewed; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -19579,7 +19342,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19764,7 +19527,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description There is no business that issues in your key's environment */
             409: {
                 headers: {
@@ -19777,7 +19539,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -19795,10 +19557,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -20059,7 +19822,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -20082,7 +19845,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -20103,10 +19866,8 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-draft"?: components["parameters"]["FiscalbaseDraft"];
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
@@ -20155,7 +19916,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/credit-notes/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -20272,7 +20033,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You cannot issue yet (a business, numbering or certificate is missing), or the body isn't the one `preview_id` previewed; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -20285,7 +20045,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -20440,7 +20200,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description There is no business that issues in your key's environment */
             409: {
                 headers: {
@@ -20453,7 +20212,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -20471,10 +20230,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -20636,7 +20396,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -20659,7 +20419,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -20680,10 +20440,8 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-draft"?: components["parameters"]["FiscalbaseDraft"];
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
@@ -20744,7 +20502,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/debit-notes/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -20879,7 +20637,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You cannot issue yet (a business, numbering or certificate is missing), or the body isn't the one `preview_id` previewed; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -20892,7 +20649,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21077,7 +20834,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description There is no business that issues in your key's environment */
             409: {
                 headers: {
@@ -21090,7 +20846,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21108,10 +20864,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -21303,7 +21060,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21326,7 +21083,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21347,10 +21104,8 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-draft"?: components["parameters"]["FiscalbaseDraft"];
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
@@ -21414,7 +21169,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/withholdings/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -21543,7 +21298,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You cannot issue yet (a business, numbering or certificate is missing), or the body isn't the one `preview_id` previewed; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -21556,7 +21310,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21738,7 +21492,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description There is no business that issues in your key's environment */
             409: {
                 headers: {
@@ -21751,7 +21504,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21769,10 +21522,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -21961,7 +21715,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -21984,7 +21738,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -22005,10 +21759,8 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-draft"?: components["parameters"]["FiscalbaseDraft"];
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
@@ -22074,7 +21826,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/delivery-notes/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -22196,7 +21948,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You cannot issue yet (a business, numbering or certificate is missing), or the body isn't the one `preview_id` previewed; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -22209,7 +21960,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -22386,7 +22137,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description There is no business that issues in your key's environment */
             409: {
                 headers: {
@@ -22399,7 +22149,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -22417,10 +22167,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -22604,7 +22355,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -22627,7 +22378,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -22648,10 +22399,8 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-draft"?: components["parameters"]["FiscalbaseDraft"];
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
@@ -22699,7 +22448,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/purchase-settlements/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -22820,7 +22569,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You cannot issue yet (a business, numbering or certificate is missing), or the body isn't the one `preview_id` previewed; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -22833,7 +22581,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -22990,7 +22738,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description There is no business that issues in your key's environment */
             409: {
                 headers: {
@@ -23003,7 +22750,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23021,10 +22768,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -23189,7 +22937,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23212,77 +22960,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecGetInvoiceReturnable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description What is left, by line */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Returnable"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no invoice with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The invoice is not authorized */
-            409: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23301,6 +22979,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The 13-digit RUC or 10-digit cédula to look up. */
                 identification: string;
             };
             cookie?: never;
@@ -23362,7 +23041,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description The SRI has no one with this identification; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description The SRI has no one with this identification */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23373,7 +23052,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The identification is not in a valid format; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The identification is not in a valid format; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23412,13 +23091,13 @@ export interface operations {
                 /** @description Only the contacts with exactly this identification: one for a RUC or `cedula`, and each of those who share a `pasaporte` or `exterior` identification. */
                 identification?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -23449,8 +23128,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23469,7 +23147,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -23533,7 +23211,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description You already have this contact: with this identification, and this name for a passport or foreign one; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -23546,7 +23223,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23565,6 +23242,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -23614,7 +23292,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description Your business has no contact with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description Your business has no contact with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23625,7 +23303,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23644,6 +23322,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -23703,7 +23382,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description Your business has no contact with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description Your business has no contact with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23715,7 +23394,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23738,24 +23417,20 @@ export interface operations {
                 cursor?: string;
                 /** @description Words of the description (ignoring case and accents), or the start of a barcode. Every word must match. */
                 q?: string;
-                /** @description Only the products of this category. */
-                category_id?: string;
                 /** @description Only the product for sale that carries exactly this barcode: the answer to a scan, one product or none. */
                 barcode?: string;
                 /** @description `true`: only the favourites. `false`: only those that aren't. */
                 favorite?: "true" | "false";
-                /** @description On an empty first page of favorites, include the first page with the same filters except favorite as fallback. */
-                fallback?: "all";
                 /** @description `true`: only the archived products. Without it, or `false`, only those for sale. */
                 archived?: "true" | "false";
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -23786,8 +23461,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23806,7 +23480,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -23894,7 +23568,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description Another product that is for sale has this barcode; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -23907,7 +23580,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -23926,6 +23599,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -23989,7 +23663,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no product with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no product with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24000,7 +23674,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24019,6 +23693,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -24092,7 +23767,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no product with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no product with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24115,365 +23790,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecListProductCategories: {
-        parameters: {
-            query?: {
-                /** @description How many per page, from 1 to 100. */
-                limit?: components["parameters"]["Limit"];
-                /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
-                cursor?: string;
-                /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
-                /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
-                /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
-                "updated_at[gte]"?: string;
-                /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of categories */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductCategoryList"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecCreateProductCategory: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "name": "Bebidas",
-                 *       "position": 1
-                 *     }
-                 */
-                "application/json": components["schemas"]["CreateProductCategory"];
-            };
-        };
-        responses: {
-            /** @description Added */
-            201: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/product-categories/{id}`. */
-                    Location: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "01a21860-754d-74c6-8939-2c9846db693f",
-                     *       "object": "product_category",
-                     *       "business_id": "01a21860-752b-74c6-bd03-9d71506d0570",
-                     *       "environment": "sandbox",
-                     *       "name": "Bebidas",
-                     *       "position": 1,
-                     *       "created_at": "2026-11-26T15:01:44.396Z",
-                     *       "updated_at": "2026-11-26T15:01:44.396Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ProductCategory"];
-                };
-            };
-            400: components["responses"]["BodyNotJson"];
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            409: components["responses"]["IdempotencyKeyReused"];
-            413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecGetProductCategory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The category */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "01a21860-754d-74c6-8939-2c9846db693f",
-                     *       "object": "product_category",
-                     *       "business_id": "01a21860-752b-74c6-bd03-9d71506d0570",
-                     *       "environment": "sandbox",
-                     *       "name": "Bebidas",
-                     *       "position": 1,
-                     *       "created_at": "2026-11-26T15:01:44.396Z",
-                     *       "updated_at": "2026-11-26T15:01:44.396Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ProductCategory"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no product category with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecDeleteProductCategory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted */
-            204: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no product category with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Products still name this category */
-            409: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecUpdateProductCategory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "name": "Leche y quesos"
-                 *     }
-                 */
-                "application/json": components["schemas"]["UpdateProductCategory"];
-            };
-        };
-        responses: {
-            /** @description The category */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "01a21860-8bc1-7b00-9326-7199f1996eac",
-                     *       "object": "product_category",
-                     *       "business_id": "01a21860-8bae-7f8a-9b6c-2b53dc8e7294",
-                     *       "environment": "sandbox",
-                     *       "name": "Leche y quesos",
-                     *       "position": 2,
-                     *       "created_at": "2026-11-26T15:01:50.145Z",
-                     *       "updated_at": "2026-11-26T15:01:54.308Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ProductCategory"];
-                };
-            };
-            400: components["responses"]["BodyNotJson"];
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no product category with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24495,14 +23812,15 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
-                product_id?: components["parameters"]["ProductId"];
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
+                /** @description Only stock levels for this product UUID. */
+                product_id?: string;
                 /** @description The establishment (`GET /v1/ec/establishments`). */
                 establishment_id?: string;
             };
@@ -24535,8 +23853,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24558,16 +23875,18 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
-                product_id?: components["parameters"]["ProductId"];
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
+                /** @description Only movements for this product UUID (its kardex). */
+                product_id?: string;
                 /** @description The establishment (`GET /v1/ec/establishments`). */
                 establishment_id?: string;
+                /** @description Only movements of this kind. */
                 kind?: "opening" | "sale" | "sale_correction" | "sale_reversal" | "return" | "return_reversal" | "adjustment" | "transfer_dispatch" | "transfer_receipt" | "transfer_reversal";
                 /** @description Only what one document or adjustment moved. */
                 source_id?: string;
@@ -24601,8 +23920,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24620,8 +23938,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could move the stock again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path?: never;
             cookie?: never;
@@ -24686,7 +24004,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no such establishment; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no such establishment */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24709,7 +24027,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24728,6 +24046,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The product UUID. */
                 product_id: string;
                 /** @description The establishment (`GET /v1/ec/establishments`). */
                 establishment_id: string;
@@ -24782,7 +24101,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no such product or establishment; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no such product or establishment */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24805,7 +24124,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24823,8 +24142,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could move the stock again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path?: never;
             cookie?: never;
@@ -24888,7 +24207,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no such establishment; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no such establishment */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24911,7 +24230,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24933,16 +24252,17 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -24972,7 +24292,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -24983,7 +24303,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25001,10 +24321,11 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could record the money twice. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -25092,7 +24413,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25115,7 +24436,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25137,13 +24458,13 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
                 /** @description The first day the money came in. */
                 "collected_on[gte]"?: string;
                 /** @description The last day the money came in. */
@@ -25180,8 +24501,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25203,16 +24523,17 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -25242,7 +24563,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25253,7 +24574,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25272,9 +24593,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -25341,7 +24663,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no such document or received withholding; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no such document or received withholding */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25364,7 +24686,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25383,7 +24705,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
+                /** @description The applied received withholding UUID. */
                 received_document_id: string;
             };
             cookie?: never;
@@ -25411,7 +24735,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no such document, or the withholding is not applied; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no such document, or the withholding is not applied */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25422,7 +24746,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25441,10 +24765,12 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
+                /** @description The collection UUID. */
                 collection_id: string;
             };
             cookie?: never;
@@ -25535,7 +24861,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no such document or collection; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no such document or collection */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25558,7 +24884,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25587,7 +24913,9 @@ export interface operations {
                 "issue_date[gte]"?: string;
                 /** @description Only what was issued on or before this day. */
                 "issue_date[lte]"?: string;
+                /** @description Only documents with this verification level (`sri`, `listed`, `signature` or `unconfirmed`); repeat for several. */
                 verification?: ("sri" | "listed" | "signature" | "unconfirmed") | ("sri" | "listed" | "signature" | "unconfirmed")[];
+                /** @description Only documents with this XML availability status (`available`, `pending`, `missing` or `out_of_window`); repeat for several. */
                 xml_status?: ("available" | "pending" | "missing" | "out_of_window") | ("available" | "pending" | "missing" | "out_of_window")[];
                 /** @description `true`: only what waits for a person (no XML yet, or `unconfirmed`); `false`: only what doesn't. */
                 needs_review?: "true" | "false";
@@ -25598,11 +24926,11 @@ export interface operations {
                 /** @description Only what changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -25633,7 +24961,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing */
             409: {
                 headers: {
@@ -25645,7 +24972,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25664,6 +24991,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -25870,7 +25198,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description You have no received document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description You have no received document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25892,7 +25220,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -25911,6 +25239,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -26088,7 +25417,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description You have no received document with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description You have no received document with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26111,7 +25440,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26130,6 +25459,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -26159,7 +25489,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no received document with this id, or its XML is no longer in storage; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no received document with this id, or its XML is no longer in storage */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26181,7 +25511,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26195,39 +25525,29 @@ export interface operations {
             429: components["responses"]["RateLimited"];
         };
     };
-    ecSetSettlementTaxSupport: {
+    ecDownloadReceivedDocumentPdf: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "tax_support": "02"
-                 *     }
-                 */
-                "application/json": {
-                    /** @enum {string|null} */
-                    tax_support: "10" | "11" | "12" | "13" | "14" | "15" | "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | null;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The classification was saved */
-            204: {
+            /** @description The RIDE PDF */
+            200: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/pdf": string;
+                };
             };
-            400: components["responses"]["BodyNotJson"];
             /** @description The API key is missing or invalid */
             401: {
                 headers: {
@@ -26240,7 +25560,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description No authorized purchase settlement with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no received document with this id, or its XML is no longer in storage */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26251,8 +25571,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description This received document has no XML; A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing */
+            409: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26264,6 +25594,17 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            /** @description The PDF renderer is temporarily unavailable */
+            503: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     ecGetAts: {
@@ -26378,8 +25719,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26428,8 +25768,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26526,7 +25865,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description The SRI has no invoice with this key, it is too old to ask about, or the SRI's answer can't be read; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description The SRI has no invoice with this key, it is too old to ask about, or the SRI's answer can't be read */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26548,7 +25887,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The access key is not valid, is not an invoice's, or belongs to another environment; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The access key is not valid, is not an invoice's, or belongs to another environment; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26605,8 +25944,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26757,7 +26095,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description The SRI has no invoice with this access key, or it is too old to ask about, or has no one with the supplier's identification; or there is no received document with `received_document_id` (`received_document_not_found`); `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description The SRI has no invoice with this access key, or it is too old to ask about, or has no one with the supplier's identification; or there is no received document with `received_document_id` (`received_document_not_found`) */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26780,7 +26118,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26890,8 +26228,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -26936,18 +26273,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A person's session, without an agent's grant (`api_key_required`): the console reads who it is at its own route; `key_not_permitted`: your key's permission does not cover this operation, and the problem says which one is needed; a person's role or establishments don't allow it (`admin_role_required`, `role_not_permitted`, `establishment_not_allowed`), or their device doesn't (`device_invalid`, `device_point_mismatch`) */
-            403: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            404: components["responses"]["BusinessNotFound"];
+            403: components["responses"]["KeyNotPermitted"];
             422: components["responses"]["HeaderNotValid"];
             429: components["responses"]["RateLimited"];
         };
@@ -26960,13 +26286,14 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
+                /** @description Only deliveries in this delivery status. */
                 status?: "pending" | "succeeded" | "failed";
                 /** @description Only those of this event type, one of `invoice.authorized`, `invoice.returned`, `invoice.not_authorized`, `invoice.annulled`, `credit_note.authorized`, `credit_note.returned`, `credit_note.not_authorized`, `credit_note.annulled`, `debit_note.authorized`, `debit_note.returned`, `debit_note.not_authorized`, `debit_note.annulled`, `withholding.authorized`, `withholding.returned`, `withholding.not_authorized`, `withholding.annulled`, `delivery_note.authorized`, `delivery_note.returned`, `delivery_note.not_authorized`, `delivery_note.annulled`, `purchase_settlement.authorized`, `purchase_settlement.returned`, `purchase_settlement.not_authorized`, `purchase_settlement.annulled`, `import.completed`, `import.failed`, `received_document.created`, `received_document.updated`, `sri_sync.completed`, `sri_sync.failed`, `sri_sync.needs_verification`, `series.created`, `series.gap_detected`, `series.duplicate_detected`, `series.collision_detected`, `series.gap_settled`, `series.updated`, `stock_level.fell_low`, `stock_level.ran_out`, `business.issuing_changed`, `contact.email_bounced`, `collection.recorded`, `collection.voided`, `invoice.withholding_applied`, `invoice.withholding_removed`, `invoice.collected`, `invoice.fell_overdue`, `quote.created`, `quote.updated`, `quote.sent`, `quote.accepted`, `quote.expired`, `quote.converted`, `quote.deleted`: an unknown one is `422 webhook_event_unknown`, as on the endpoint itself. */
                 type?: string;
@@ -26975,6 +26302,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27004,7 +26332,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no endpoint (or delivery) with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no endpoint (or delivery) with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27015,7 +26343,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27034,7 +26362,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
+                /** @description The webhook delivery UUID. */
                 delivery_id: components["parameters"]["DeliveryId"];
             };
             cookie?: never;
@@ -27086,7 +26416,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no endpoint (or delivery) with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no endpoint (or delivery) with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27097,7 +26427,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27116,10 +26446,12 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
+                /** @description The webhook delivery UUID. */
                 delivery_id: components["parameters"]["DeliveryId"];
             };
             cookie?: never;
@@ -27173,7 +26505,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no endpoint (or delivery) with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no endpoint (or delivery) with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27185,7 +26517,7 @@ export interface operations {
                 };
             };
             409: components["responses"]["IdempotencyKeyReused"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27207,13 +26539,13 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -27244,8 +26576,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27264,7 +26595,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -27329,10 +26660,9 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             409: components["responses"]["IdempotencyKeyReused"];
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27351,6 +26681,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27399,7 +26730,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no webhook endpoint with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no webhook endpoint with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27410,7 +26741,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27429,6 +26760,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27456,7 +26788,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no webhook endpoint with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no webhook endpoint with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27467,7 +26799,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27486,6 +26818,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27549,7 +26882,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no webhook endpoint with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no webhook endpoint with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27561,7 +26894,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27580,9 +26913,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27642,7 +26976,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no webhook endpoint with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no webhook endpoint with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27655,7 +26989,7 @@ export interface operations {
             };
             409: components["responses"]["IdempotencyKeyReused"];
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27674,9 +27008,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27716,7 +27051,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no webhook endpoint with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no webhook endpoint with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27739,7 +27074,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27763,7 +27098,7 @@ export interface operations {
             };
             header?: {
                 /** @description The `id` of the last event received: the stream starts after it. It wins over `cursor`. */
-                "last-event-id"?: string;
+                "Last-Event-ID"?: string;
             };
             path?: never;
             cookie?: never;
@@ -27792,19 +27127,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A person's session, without an agent's grant (`api_key_required`): the console has its own stream; `key_not_permitted`: your key's permission does not cover this operation, and the problem says which one is needed; a person's role or establishments don't allow it (`admin_role_required`, `role_not_permitted`, `establishment_not_allowed`), or their device doesn't (`device_invalid`, `device_point_mismatch`) */
-            403: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            403: components["responses"]["KeyNotPermitted"];
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -27831,6 +27155,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -27847,6 +27172,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "object": "event",
                      *       "id": "01a21860-6a2c-7413-8d0a-4893cde23f9f",
                      *       "type": "quote.sent",
                      *       "api_version": "1",
@@ -28051,7 +27377,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description Your business has no event with this id in this environment, among those kept; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description Your business has no event with this id in this environment, among those kept */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28062,7 +27388,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28108,255 +27434,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             422: components["responses"]["HeaderNotValid"];
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecGetBusiness: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The business */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "01a21860-2c42-7b55-b7a2-3a8727be9d45",
-                     *       "object": "business",
-                     *       "kind": "live",
-                     *       "country": "ec",
-                     *       "ruc": "1792146739001",
-                     *       "legal_name": "ANDINA COMERCIAL S.A.",
-                     *       "trade_name": "Andina",
-                     *       "head_office_address": "Av. Amazonas N34-120, Quito",
-                     *       "head_office_phone": null,
-                     *       "head_office_email": null,
-                     *       "reply_to_email": null,
-                     *       "footer_legend": null,
-                     *       "keeps_accounting": true,
-                     *       "regime": "general",
-                     *       "special_taxpayer_resolution": null,
-                     *       "withholding_agent_resolution": null,
-                     *       "large_taxpayer_resolution": null,
-                     *       "stock_policy": null,
-                     *       "point_of_sale": true,
-                     *       "certificate": {
-                     *         "holder": null,
-                     *         "holder_identification": null,
-                     *         "holder_identification_type": null,
-                     *         "kind": null,
-                     *         "issuer_name": null,
-                     *         "subject": "CN=ANDINA COMERCIAL S.A.",
-                     *         "issuer": "CN=ANDINA COMERCIAL S.A.",
-                     *         "serial_number": "5b8fa3eca01b9273720b11f958bab017",
-                     *         "valid_from": "2026-11-26T15:01:30.000Z",
-                     *         "valid_until": "2027-11-26T15:01:30.000Z"
-                     *       },
-                     *       "issuing": {
-                     *         "ready": false,
-                     *         "missing": [
-                     *           {
-                     *             "code": "plan_required",
-                     *             "message": "This business has no plan yet"
-                     *           },
-                     *           {
-                     *             "code": "emission_point_required",
-                     *             "message": "Open an emission point with active numbering in 'live', at an establishment the SRI lists as open"
-                     *           }
-                     *         ],
-                     *         "allowed": false,
-                     *         "lock": {
-                     *           "canceled": false,
-                     *           "trial_ended": false,
-                     *           "code": "plan_required",
-                     *           "message": "This business has no plan yet"
-                     *         }
-                     *       },
-                     *       "portal_url": "https://portal.fiscalbase.test/01a21860-2c42-7b55-b7a2-3a8727be9d45",
-                     *       "logo": null,
-                     *       "created_at": "2026-11-26T15:01:25.698Z",
-                     *       "updated_at": "2026-11-26T15:01:25.698Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Business"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no business with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecUpdateBusiness: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "large_taxpayer_resolution": null
-                 *     }
-                 */
-                "application/json": components["schemas"]["UpdateBusiness"];
-            };
-        };
-        responses: {
-            /** @description The business */
-            200: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "01a21860-5c8d-7a72-86fe-26099554514e",
-                     *       "object": "business",
-                     *       "kind": "live",
-                     *       "country": "ec",
-                     *       "ruc": "1794018418001",
-                     *       "legal_name": "ROBLES VERA MARIA JOSE",
-                     *       "trade_name": "ESTUDIO ROBLES",
-                     *       "head_office_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
-                     *       "head_office_phone": null,
-                     *       "head_office_email": null,
-                     *       "reply_to_email": null,
-                     *       "footer_legend": null,
-                     *       "keeps_accounting": false,
-                     *       "regime": "rimpe_negocio_popular",
-                     *       "special_taxpayer_resolution": "ab123",
-                     *       "withholding_agent_resolution": "123",
-                     *       "large_taxpayer_resolution": null,
-                     *       "stock_policy": null,
-                     *       "point_of_sale": true,
-                     *       "certificate": {
-                     *         "holder": "HOLDER",
-                     *         "holder_identification": "1794018418001",
-                     *         "holder_identification_type": "ruc",
-                     *         "kind": null,
-                     *         "issuer_name": "Security Data",
-                     *         "subject": "CN=HOLDER, OU=ENTIDAD DE CERTIFICACION DE INFORMACION, O=SECURITY DATA S.A. 2, C=EC",
-                     *         "issuer": "C=EC, O=SECURITY DATA S.A. 2, OU=ENTIDAD DE CERTIFICACION DE INFORMACION, CN=AUTORIDAD DE CERTIFICACION SUBCA-2 SECURITY DATA",
-                     *         "serial_number": "7a8a09b2abbfbebf3b6bbb4c45b17333",
-                     *         "valid_from": "2026-11-26T15:01:42.000Z",
-                     *         "valid_until": "2028-11-25T15:01:42.000Z"
-                     *       },
-                     *       "issuing": {
-                     *         "ready": false,
-                     *         "missing": [
-                     *           {
-                     *             "code": "plan_required",
-                     *             "message": "This business has no plan yet"
-                     *           },
-                     *           {
-                     *             "code": "emission_point_required",
-                     *             "message": "Open an emission point with active numbering in 'live', at an establishment the SRI lists as open"
-                     *           }
-                     *         ],
-                     *         "allowed": false,
-                     *         "lock": {
-                     *           "canceled": false,
-                     *           "trial_ended": false,
-                     *           "code": "plan_required",
-                     *           "message": "This business has no plan yet"
-                     *         }
-                     *       },
-                     *       "portal_url": "https://portal.fiscalbase.test/01a21860-5c8d-7a72-86fe-26099554514e",
-                     *       "logo": null,
-                     *       "created_at": "2026-11-26T15:01:38.060Z",
-                     *       "updated_at": "2026-11-26T15:01:42.232Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Business"];
-                };
-            };
-            400: components["responses"]["BodyNotJson"];
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no business with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             429: components["responses"]["RateLimited"];
         };
     };
@@ -28367,7 +27445,9 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
+                /** @description Filter by who issues on the series (`fiscalbase` or `external`). */
                 issued_by?: "fiscalbase" | "facturador" | "other";
+                /** @description Only series for this document type. */
                 type?: "invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement";
                 /** @description Only the series of this establishment's emission points. */
                 establishment_id?: string;
@@ -28376,13 +27456,13 @@ export interface operations {
                 /** @description Only those with (`true`) or without (`false`) gaps. */
                 has_gaps?: "true" | "false";
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -28413,8 +27493,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28433,7 +27512,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -28504,8 +27583,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The business reached its plan's establishment limit (`establishment_limit_reached`) */
+            402: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description That series already exists (`series_exists`, with its `series_id`), or another system uses the emission point (`series_used_elsewhere`); `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -28518,7 +27607,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28530,6 +27619,17 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            /** @description The SRI taxpayer registry is unavailable (`registry_unavailable`) */
+            503: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     ecGetSeries: {
@@ -28537,6 +27637,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -28593,7 +27694,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no series with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no series with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28604,7 +27705,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28623,6 +27724,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -28692,8 +27794,19 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The business reached its plan's establishment limit (`establishment_limit_reached`) */
+            402: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no series with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no series with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28716,7 +27829,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28728,6 +27841,17 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            /** @description The SRI taxpayer registry is unavailable (`registry_unavailable`) */
+            503: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     ecListSeriesGaps: {
@@ -28738,16 +27862,17 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -28777,7 +27902,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no series with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no series with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28788,7 +27913,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28810,13 +27935,13 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
                 /** @description Only this establishment's. */
                 establishment_id?: string;
                 /** @description Only those that issue (`true`) or don't (`false`). */
@@ -28851,8 +27976,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -28871,6 +27995,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -29069,7 +28194,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description The business has no emission point with this id in this environment; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description The business has no emission point with this id in this environment */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29080,7 +28205,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29102,13 +28227,13 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
                 /** @description Only the establishment with these three digits, as the SRI numbers it. */
                 code?: string;
             };
@@ -29141,8 +28266,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29161,6 +28285,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -29212,7 +28337,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description The business has no establishment with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description The business has no establishment with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29223,7 +28348,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29244,15 +28369,16 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
+                /** @description Only imports in this status. */
                 status?: "queued" | "processing" | "completed" | "failed" | "canceled";
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -29283,8 +28409,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29303,7 +28428,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -29460,7 +28585,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description Three imports are already running; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -29483,7 +28607,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29502,6 +28626,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -29599,7 +28724,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no import with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no import with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29610,7 +28735,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29631,19 +28756,22 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
+                /** @description Only items with this processing result. */
                 result?: "pending" | "imported" | "duplicate" | "received" | "skipped" | "failed";
+                /** @description Only items with this stable reason code. */
                 code?: "confirmed_by_sri" | "annulment_pending" | "listed_by_sri" | "signature_only" | "issuer_signature_only" | "already_exists" | "evidence_added" | "received" | "no_received_documents_in_test" | "wrong_environment" | "unsupported_version" | "annulled" | "not_authorized" | "no_sri_in_sandbox" | "canceled" | "unreadable_xml" | "not_a_document" | "unknown_code" | "entry_too_large" | "invalid_access_key" | "invalid_signature" | "certificate_mismatch" | "certificate_expired" | "authorization_mismatch" | "unknown_to_sri" | "xml_unavailable" | "number_taken" | "not_importable" | "sri_unavailable";
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -29673,7 +28801,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no import with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no import with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29684,7 +28812,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29703,9 +28831,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -29735,7 +28864,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no import with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no import with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29757,7 +28886,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29779,13 +28908,13 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -29816,7 +28945,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             /** @description A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing */
             409: {
                 headers: {
@@ -29828,7 +28956,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29847,7 +28975,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -29887,7 +29015,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The plan does not include automatic SRI received-documents sync; `key_not_permitted`: your key's permission does not cover this operation, and the problem says which one is needed; a person's role or establishments don't allow it (`admin_role_required`, `role_not_permitted`, `establishment_not_allowed`), or their device doesn't (`device_invalid`, `device_point_mismatch`) */
+            /** @description The plan does not include automatic SRI received-documents sync; `key_permission_insufficient` (`type: "key_not_permitted"`): your key's permission does not cover this operation, and the problem says which one is needed */
             403: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29898,7 +29026,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            404: components["responses"]["BusinessNotFound"];
             /** @description The business is not connected to SRI en línea, its password was rejected, or it is not in Producción; A `test` key or session (`test_keeps_no_received_documents`): `test` keeps no received documents, it is where a business rehearses issuing; `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
             409: {
                 headers: {
@@ -29911,7 +29038,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -29930,6 +29057,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -29946,7 +29074,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "object": "sri_sync",
+                     *       "object": "sri_sync_run",
                      *       "id": "019a0000-0000-7000-8000-000000000001",
                      *       "business_id": "019a0000-0000-7000-8000-000000000002",
                      *       "environment": "live",
@@ -29990,7 +29118,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no SRI sync run with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no SRI sync run with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30012,7 +29140,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30033,15 +29161,16 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
+                /** @description Only drafts of this document type; repeat for several (`type=invoice&type=credit_note`). */
                 type?: ("invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement") | ("invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement")[];
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
             };
             header?: never;
             path?: never;
@@ -30072,8 +29201,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30092,7 +29220,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -30178,10 +29306,9 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             409: components["responses"]["IdempotencyKeyReused"];
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30200,6 +29327,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -30257,7 +29385,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no draft with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no draft with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30268,7 +29396,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30290,6 +29418,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -30317,7 +29446,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no draft with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no draft with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30339,7 +29468,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30358,6 +29487,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -30414,7 +29544,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no draft with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no draft with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30437,7 +29567,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30458,13 +29588,13 @@ export interface operations {
                 preview_id?: string;
             };
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -30476,7 +29606,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/{resource}/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -30665,7 +29795,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no draft with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no draft with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30687,7 +29817,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30709,13 +29839,13 @@ export interface operations {
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
                 /** @description Only what was created at or after this moment, ISO 8601 with its offset. */
-                "created_at[gte]"?: string;
+                "created_at[gte]"?: components["parameters"]["CreatedAtGte"];
                 /** @description Only what was created at or before this moment, ISO 8601 with its offset. */
-                "created_at[lte]"?: string;
+                "created_at[lte]"?: components["parameters"]["CreatedAtLte"];
                 /** @description Only what last changed at or after this moment, ISO 8601 with its offset: poll with the time of your last read to get what changed since. */
                 "updated_at[gte]"?: string;
                 /** @description Only what last changed at or before this moment, ISO 8601 with its offset. */
-                "updated_at[lte]"?: string;
+                "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
                 /** @description Only in these statuses, as `status` reports them today; repeat it for several (`status=sent&status=accepted`). */
                 status?: ("draft" | "sent" | "accepted" | "expired" | "invoiced") | ("draft" | "sent" | "accepted" | "expired" | "invoiced")[];
                 /** @description Only those to this buyer, by their identification. */
@@ -30754,8 +29884,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -30774,7 +29903,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -31051,10 +30180,9 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            404: components["responses"]["BusinessNotFound"];
             409: components["responses"]["IdempotencyKeyReused"];
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31073,6 +30201,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -31287,7 +30416,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31298,7 +30427,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31317,6 +30446,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -31344,7 +30474,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31366,7 +30496,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31385,6 +30515,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -31615,7 +30746,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31638,7 +30769,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31657,9 +30788,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -31701,7 +30833,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31724,7 +30856,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31743,9 +30875,10 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -31775,7 +30908,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -31797,259 +30930,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
-            422: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    ecDuplicateQuote: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
-                "idempotency-key"?: string;
-            };
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new quote */
-            201: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/quotes/{id}`. */
-                    Location: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "01a21860-977d-7ae8-b6bf-9cbce12d0112",
-                     *       "object": "quote",
-                     *       "country": "ec",
-                     *       "business_id": "01a21860-9699-7137-a77a-ca3cade57734",
-                     *       "environment": "sandbox",
-                     *       "establishment": null,
-                     *       "number": "PRO-000002",
-                     *       "status": "draft",
-                     *       "status_transitions": {
-                     *         "draft": "2026-11-26T15:01:53.147Z"
-                     *       },
-                     *       "issue_date": "2026-11-26",
-                     *       "valid_until": "2026-12-16",
-                     *       "currency": "USD",
-                     *       "total": "285.00",
-                     *       "counterparty": {
-                     *         "name": "FERRETERÍA EL SOL S.A.",
-                     *         "identification": "1790012345001"
-                     *       },
-                     *       "document": {
-                     *         "buyer": {
-                     *           "name": "FERRETERÍA EL SOL S.A.",
-                     *           "email": "compras@elsol.ec",
-                     *           "address": "Av. 10 de Agosto N21-44, Quito",
-                     *           "identification": "1790012345001",
-                     *           "identification_type": "ruc"
-                     *         },
-                     *         "lines": [
-                     *           {
-                     *             "code": "SKU-1",
-                     *             "taxes": [
-                     *               {
-                     *                 "rate": "iva_15",
-                     *                 "type": "iva"
-                     *               }
-                     *             ],
-                     *             "quantity": "2",
-                     *             "unit_price": "120.00",
-                     *             "description": "Taladro percutor"
-                     *           },
-                     *           {
-                     *             "code": "SKU-1",
-                     *             "taxes": [
-                     *               {
-                     *                 "rate": "iva_0",
-                     *                 "type": "iva"
-                     *               }
-                     *             ],
-                     *             "quantity": "2",
-                     *             "unit_price": "4.50",
-                     *             "description": "Guantes"
-                     *           }
-                     *         ],
-                     *         "payments": [
-                     *           {
-                     *             "term": {
-                     *               "unit": "days",
-                     *               "length": 30
-                     *             },
-                     *             "method": "tarjeta_credito"
-                     *           }
-                     *         ],
-                     *         "additional_info": [
-                     *           {
-                     *             "name": "Orden de compra",
-                     *             "value": "OC-1041"
-                     *           }
-                     *         ]
-                     *       },
-                     *       "calculation": {
-                     *         "ice": "0.00",
-                     *         "iva": "36.00",
-                     *         "tip": "0.00",
-                     *         "buyer": {
-                     *           "name": "FERRETERÍA EL SOL S.A.",
-                     *           "email": "compras@elsol.ec",
-                     *           "address": "Av. 10 de Agosto N21-44, Quito",
-                     *           "identification": "1790012345001",
-                     *           "identification_type": "ruc"
-                     *         },
-                     *         "lines": [
-                     *           {
-                     *             "net": "240.00",
-                     *             "code": "SKU-1",
-                     *             "unit": null,
-                     *             "taxes": [
-                     *               {
-                     *                 "base": "240.00",
-                     *                 "rate": "iva_15",
-                     *                 "type": "iva",
-                     *                 "value": "36.00"
-                     *               }
-                     *             ],
-                     *             "discount": "0.00",
-                     *             "quantity": "2",
-                     *             "unit_price": "120",
-                     *             "description": "Taladro percutor",
-                     *             "auxiliary_code": null,
-                     *             "additional_info": [],
-                     *             "unsubsidized_price": null
-                     *           },
-                     *           {
-                     *             "net": "9.00",
-                     *             "code": "SKU-1",
-                     *             "unit": null,
-                     *             "taxes": [
-                     *               {
-                     *                 "base": "9.00",
-                     *                 "rate": "iva_0",
-                     *                 "type": "iva",
-                     *                 "value": "0.00"
-                     *               }
-                     *             ],
-                     *             "discount": "0.00",
-                     *             "quantity": "2",
-                     *             "unit_price": "4.5",
-                     *             "description": "Guantes",
-                     *             "auxiliary_code": null,
-                     *             "additional_info": [],
-                     *             "unsubsidized_price": null
-                     *           }
-                     *         ],
-                     *         "plate": null,
-                     *         "taxes": [
-                     *           {
-                     *             "base": "240.00",
-                     *             "rate": "iva_15",
-                     *             "type": "iva",
-                     *             "value": "36.00",
-                     *             "refund": null,
-                     *             "additional_discount": null
-                     *           },
-                     *           {
-                     *             "base": "9.00",
-                     *             "rate": "iva_0",
-                     *             "type": "iva",
-                     *             "value": "0.00",
-                     *             "refund": null,
-                     *             "additional_discount": null
-                     *           }
-                     *         ],
-                     *         "total": "285.00",
-                     *         "export": null,
-                     *         "irbpnr": "0.00",
-                     *         "subsidy": null,
-                     *         "discount": "0.00",
-                     *         "payments": [
-                     *           {
-                     *             "term": {
-                     *               "unit": "days",
-                     *               "length": 30
-                     *             },
-                     *             "amount": "285.00",
-                     *             "method": "tarjeta_credito"
-                     *           }
-                     *         ],
-                     *         "subtotal": "249.00",
-                     *         "issue_date": "2026-11-26",
-                     *         "negotiable": null,
-                     *         "withheld_iva": null,
-                     *         "withholdings": [],
-                     *         "compensations": [],
-                     *         "reimbursement": null,
-                     *         "fiscal_machine": null,
-                     *         "withheld_renta": null,
-                     *         "additional_info": [
-                     *           {
-                     *             "name": "Orden de compra",
-                     *             "value": "OC-1041"
-                     *           }
-                     *         ],
-                     *         "third_party_charges": [],
-                     *         "delivery_note_number": null,
-                     *         "substitute_delivery_note": null
-                     *       },
-                     *       "metadata": {
-                     *         "crm_deal_id": "D-7"
-                     *       },
-                     *       "pdf_ready": false,
-                     *       "sent_to": null,
-                     *       "invoice": null,
-                     *       "created_at": "2026-11-26T15:01:53.147Z",
-                     *       "updated_at": "2026-11-26T15:01:53.147Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Quote"];
-                };
-            };
-            /** @description The API key is missing or invalid */
-            401: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
-            404: {
-                headers: {
-                    RateLimit: components["headers"]["RateLimit"];
-                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            409: components["responses"]["IdempotencyKeyReused"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -32067,13 +30948,13 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required. Without it a retry could number another document or reach the SRI again. A retry with the same key and body answers the first answer instead; the same key with another body is `409 idempotency_key_reused`. */
-                "idempotency-key": string;
-                "fiscalbase-cash-shift"?: components["parameters"]["FiscalbaseCashShift"];
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
                 /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
                 "Fiscalbase-Emission-Point"?: components["parameters"]["FiscalbaseEmissionPoint"];
             };
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -32090,7 +30971,7 @@ export interface operations {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
                     "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
-                    /** @description Where it is read: `/v1/ec/invoices/{id}`. */
+                    /** @description Where it is read: `/v1/ec/documents/{id}`. */
                     Location: string;
                     [name: string]: unknown;
                 };
@@ -32286,7 +31167,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -32309,7 +31190,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -32328,6 +31209,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The resource UUID. */
                 id: components["parameters"]["Id"];
             };
             cookie?: never;
@@ -32357,7 +31239,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
-            /** @description There is no quote with this id, or its PDF is no longer in storage; `business_not_found`: `Fiscalbase-Business` names no business of yours */
+            /** @description There is no quote with this id, or its PDF is no longer in storage */
             404: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];
@@ -32379,7 +31261,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Environment`, `Fiscalbase-Business`, `Fiscalbase-Emission-Point`, `Fiscalbase-Establishment`) */
+            /** @description The request is not valid; a header the call sends is not valid (`Fiscalbase-Emission-Point`) */
             422: {
                 headers: {
                     RateLimit: components["headers"]["RateLimit"];

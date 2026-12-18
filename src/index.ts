@@ -15,8 +15,6 @@ export interface IssueOptions {
   idempotencyKey: string;
   previewId?: string;
   emissionPoint?: string;
-  draft?: string;
-  cashShift?: string;
   signal?: AbortSignal;
 }
 
@@ -26,10 +24,7 @@ export type QuoteFilters = NonNullable<operations["ecListQuotes"]["parameters"][
 type ReadOptions = { signal?: AbortSignal };
 type PreviewOptions = ReadOptions & { emissionPoint?: string };
 type CommandOptions = ReadOptions & { idempotencyKey?: string };
-type ConvertOptions = Pick<
-  IssueOptions,
-  "idempotencyKey" | "cashShift" | "emissionPoint" | "signal"
->;
+type ConvertOptions = Pick<IssueOptions, "idempotencyKey" | "emissionPoint" | "signal">;
 
 function commandHeaders(key?: string) {
   if (key === undefined) {
@@ -38,7 +33,7 @@ function commandHeaders(key?: string) {
   if (typeof key !== "string" || !key || key.trim() !== key || key.length > 255) {
     throw new TypeError("Expected a stable idempotencyKey of 1–255 characters");
   }
-  return { "idempotency-key": key };
+  return { "Idempotency-Key": key };
 }
 
 function issueHeaders(options: ConvertOptions) {
@@ -47,8 +42,7 @@ function issueHeaders(options: ConvertOptions) {
   }
   return {
     ...commandHeaders(options.idempotencyKey),
-    "idempotency-key": options.idempotencyKey,
-    ...(options.cashShift !== undefined && { "fiscalbase-cash-shift": options.cashShift }),
+    "Idempotency-Key": options.idempotencyKey,
     ...(options.emissionPoint !== undefined && {
       "Fiscalbase-Emission-Point": options.emissionPoint,
     }),
@@ -58,10 +52,7 @@ function issueHeaders(options: ConvertOptions) {
 function issuing(opts: IssueOptions) {
   return {
     params: {
-      header: {
-        ...issueHeaders(opts),
-        ...(opts.draft !== undefined && { "fiscalbase-draft": opts.draft }),
-      },
+      header: issueHeaders(opts),
       query: { preview_id: opts.previewId },
     },
     signal: opts.signal,
@@ -161,10 +152,6 @@ export class Fiscalbase {
           signal: opts.signal,
           params: { path: { id }, header: issueHeaders(opts) },
         })
-        .then(result),
-    returnable: (id: string, opts: ReadOptions = {}) =>
-      this.api
-        .GET("/v1/ec/invoices/{id}/returnable", { params: { path: { id } }, signal: opts.signal })
         .then(result),
   };
 
@@ -327,13 +314,6 @@ export class Fiscalbase {
     accept: (id: string, opts: CommandOptions = {}) =>
       this.api
         .POST("/v1/ec/quotes/{id}/accept", {
-          params: { path: { id }, header: commandHeaders(opts.idempotencyKey) },
-          signal: opts.signal,
-        })
-        .then(result),
-    duplicate: (id: string, opts: CommandOptions = {}) =>
-      this.api
-        .POST("/v1/ec/quotes/{id}/duplicate", {
           params: { path: { id }, header: commandHeaders(opts.idempotencyKey) },
           signal: opts.signal,
         })

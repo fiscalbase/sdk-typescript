@@ -85,7 +85,7 @@ Los métodos de recursos devuelven `{data, error, response, requestId}`. Incluso
 
 ## Devuelve parte de una venta
 
-Lee `invoices.returnable(id)` sobre la factura **autorizada** para consultar las cantidades restantes por línea y, cuando aplique, `credit_balance`. Si la factura se emitió en Fiscalbase, puedes referenciarla por ID y acreditar una cantidad sin copiar los impuestos ni el precio original:
+Sobre una factura **autorizada**, `documents.get(id)` incluye `credit_balance` con el saldo aún acreditable. Si la factura se emitió en Fiscalbase, puedes referenciarla por ID y acreditar una cantidad sin copiar los impuestos ni el precio original:
 
 ```typescript
 const nota = {
