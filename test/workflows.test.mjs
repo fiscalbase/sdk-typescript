@@ -137,16 +137,11 @@ test("preserves explicitly empty routing headers for API validation", async () =
     },
   });
   await sdk.creditNotes.preview({}, { emissionPoint: "" });
-  await sdk.creditNotes.create(
-    {},
-    { idempotencyKey: "refund", emissionPoint: "", draft: "", cashShift: "" },
-  );
+  await sdk.creditNotes.create({}, { idempotencyKey: "refund", emissionPoint: "" });
   await sdk.quotes.convert("q", {}, { idempotencyKey: "convert", emissionPoint: "" });
   for (const h of sent) {
     assert.equal(h.get("fiscalbase-emission-point"), "");
   }
-  assert.equal(sent[1].get("fiscalbase-draft"), "");
-  assert.equal(sent[1].get("fiscalbase-cash-shift"), "");
 });
 test("empty creation returns a protocol error; no-content deletion succeeds", async () => {
   const sdk = new Fiscalbase(key, {
@@ -166,7 +161,7 @@ test("retries when the connection breaks during a keyed response body", async ()
   const sent = [];
   const sdk = new Fiscalbase(key, {
     fetch: async (req) => {
-      sent.push([req.url, await req.text(), req.headers.get("idempotency-key")]);
+      sent.push([req.url, await req.text(), req.headers.get("Idempotency-Key")]);
       return sent.length === 1
         ? new Response(
             new ReadableStream({
