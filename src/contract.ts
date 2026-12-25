@@ -654,7 +654,7 @@ export interface paths {
         put?: never;
         /**
          * Add a product
-         * @description Adds a product to the catalog. Its line fields are named as a document's line names them, so a sale copies them into the line it issues: `description`, `code`, `auxiliary_code`, `unit`, `taxes` and `additional_info`, with `unit_price` worked out from `price_with_iva`.
+         * @description Adds a product to the catalog. Its line fields are named as a document's line names them, so a sale copies them into the line it issues: `description`, `unit_price`, `code`, `auxiliary_code`, `unit`, `taxes` and `additional_info`.
          */
         post: operations["ecCreateProduct"];
         delete?: never;
@@ -15112,12 +15112,7 @@ export interface components {
             /** @description What the line says it sells, and what the catalog shows. */
             description: string;
             /**
-             * @description What one unit costs on the shelf, IVA included. `null` for a product sold at an `open_price` that has none proposed. The ICE and IRBPNR a line carries are charged on top.
-             * @example 1.15
-             */
-            price_with_iva: string | null;
-            /**
-             * @description The line's `unit_price` for this product: `price_with_iva` without its IVA, to six decimals. `null` when there is no price.
+             * @description What one unit costs before taxes (`precioUnitario`), up to six decimal places. `null` for a product sold at an `open_price` that has none proposed. IVA, ICE and IRBPNR are calculated on top.
              * @example 1
              */
             unit_price: string | null;
@@ -15213,8 +15208,8 @@ export interface components {
         CreateProduct: {
             /** @description What the line sells (`descripcion`), on one line. */
             description: string;
-            /** @description What one unit costs on the shelf, IVA included, as a decimal string with cents. The line's `unit_price` is this without the IVA. The ICE and IRBPNR a line carries are charged on top. Needed unless `sold_by` is `open_price`, where the cashier types the price and this is only the one proposed. */
-            price_with_iva?: string;
+            /** @description What one unit costs before taxes (`precioUnitario`), as a decimal string with up to six decimal places. IVA, ICE and IRBPNR are calculated on top. Needed unless `sold_by` is `open_price`, where the cashier types the price and this is only the one proposed. */
+            unit_price?: string;
             /**
              * @description `unit`: by the piece. `weight`: by weight or volume, the quantity a decimal and `unit` what it is measured in. `open_price`: at a price typed at the counter.
              * @default unit
@@ -15305,8 +15300,8 @@ export interface components {
         UpdateProduct: {
             /** @description What the line sells (`descripcion`), on one line. */
             description?: string;
-            /** @description What one unit costs on the shelf, IVA included, as a decimal string with cents. The line's `unit_price` is this without the IVA. The ICE and IRBPNR a line carries are charged on top. Needed unless `sold_by` is `open_price`, where the cashier types the price and this is only the one proposed. */
-            price_with_iva?: string | null;
+            /** @description What one unit costs before taxes (`precioUnitario`), as a decimal string with up to six decimal places. IVA, ICE and IRBPNR are calculated on top. Needed unless `sold_by` is `open_price`, where the cashier types the price and this is only the one proposed. */
+            unit_price?: string | null;
             /**
              * @description `unit`: by the piece. `weight`: by weight or volume, the quantity a decimal and `unit` what it is measured in. `open_price`: at a price typed at the counter.
              * @enum {string}
@@ -23490,7 +23485,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "description": "Pan de yuca",
-                 *       "price_with_iva": "0.30",
+                 *       "unit_price": "0.30",
                  *       "code": "PAN-YUCA",
                  *       "taxes": [
                  *         {
@@ -23523,7 +23518,6 @@ export interface operations {
                      *       "business_id": "01a21860-66d5-7966-b23f-f23170b3c8df",
                      *       "environment": "sandbox",
                      *       "description": "Pan de yuca",
-                     *       "price_with_iva": "0.30",
                      *       "unit_price": "0.3",
                      *       "currency": "USD",
                      *       "sold_by": "unit",
@@ -23622,7 +23616,6 @@ export interface operations {
                      *       "business_id": "01a21860-861c-7f52-ba98-1d955fd66f49",
                      *       "environment": "sandbox",
                      *       "description": "Pan de yuca",
-                     *       "price_with_iva": "0.30",
                      *       "unit_price": "0.3",
                      *       "currency": "USD",
                      *       "sold_by": "unit",
@@ -23725,7 +23718,6 @@ export interface operations {
                      *       "business_id": "01a21860-898d-720d-85f6-3abed4a93455",
                      *       "environment": "sandbox",
                      *       "description": "Gaseosa 500 ml",
-                     *       "price_with_iva": "1.15",
                      *       "unit_price": "1",
                      *       "currency": "USD",
                      *       "sold_by": "unit",
