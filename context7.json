@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Fiscalbase TypeScript SDK",
+  "description": "Official TypeScript SDK for Fiscalbase: Ecuador SRI electronic invoicing (facturas, notas de crédito/débito, retenciones, guías, liquidaciones), RUC/cédula taxpayer lookup, XML/PDF downloads, and Standard Webhooks.",
+  "branch": "main",
+  "excludeFolders": ["test", "scripts"],
+  "excludeFiles": ["LICENSE", "package-lock.json"],
+  "rules": [
+    "Keep FISCALBASE_API_KEY on the server only; fb_sandbox_ routes to api-sandbox.fiscalbase.io and fb_live_ routes to api.fiscalbase.io.",
+    "Pass monetary amounts, quantities, and unit prices as decimal strings (never floats), and pass a stable idempotencyKey per order.",
+    "Wait for a verified invoice.authorized webhook (verifyWebhook from fiscalbase/webhooks) before delivering XML or PDF files to buyers.",
+    "Use fiscalbase.taxpayers.lookup('1790012345001') in Sandbox for read-only RUC/cédula tests without issuing documents.",
+    "Full API reference, OpenAPI 3.1 spec, and remote MCP server (https://mcp.fiscalbase.io/mcp) are documented at https://docs.fiscalbase.io/reference."
+  ]
+}
