@@ -1,7 +1,22 @@
 {
   "name": "fiscalbase",
   "version": "1.4.0",
-  "description": "TypeScript client for the public Fiscalbase API",
+  "description": "Official TypeScript SDK for Fiscalbase: Ecuador SRI electronic invoicing, RUC/cédula lookup, XML/PDF downloads, and webhooks.",
+  "keywords": [
+    "api",
+    "comprobantes electronicos",
+    "ecuador",
+    "electronic invoicing",
+    "factura electronica",
+    "facturacion electronica",
+    "fiscalbase",
+    "ruc",
+    "sdk",
+    "sri",
+    "sri ecuador",
+    "typescript",
+    "webhooks"
+  ],
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
