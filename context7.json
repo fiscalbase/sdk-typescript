@@ -1,5 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
+  "url": "https://context7.com/fiscalbase/sdk-typescript",
+  "public_key": "pk_Eqq4g78dntheVDgupDXaY",
   "projectTitle": "Fiscalbase TypeScript SDK",
   "description": "Official TypeScript SDK for Fiscalbase: Ecuador SRI electronic invoicing (facturas, notas de crédito/débito, retenciones, guías, liquidaciones), RUC/cédula taxpayer lookup, XML/PDF downloads, and Standard Webhooks.",
   "branch": "main",
