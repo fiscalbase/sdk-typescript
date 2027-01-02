@@ -520,9 +520,9 @@ export interface paths {
         put?: never;
         /**
          * Issue purchase settlement
-         * @description A purchase settlement ("liquidación de compra") is issued by the buyer when a seller cannot invoice, such as a person without a RUC. Send `supplier`, `lines` (IVA only) and `payments`. Record renta and IVA withholdings on a separate withholding receipt.
+         * @description A purchase settlement ("liquidación de compra") records a purchase from a seller who cannot invoice, including foreign digital services. Send `supplier`, `lines` (IVA only), `payments`, optional `iva_collected_by` (`card_issuer`, `supplier`, `none`; defaults to `card_issuer` for `exterior` card payments) and optional `issue_date` (up to 90 days back). Only `none` needs a 100% IVA withholding.
          *
-         *     Issuing numbers, stores and queues the document for signing and SRI submission using today's Ecuador date. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks; refusals explain fixes in `sri_messages`. Validate first with `POST /v1/ec/purchase-settlements/preview` (pass `preview_id` to lock the body). Requires `Idempotency-Key`.
+         *     Issuing numbers, stores and queues it for signing and SRI submission using `issue_date` or today in Ecuador. Status advances asynchronously (`pending` → `submitted` → `authorized`, `returned` or `not_authorized`) via `GET /v1/events` and webhooks. Preview first with `POST /v1/ec/purchase-settlements/preview`. Requires `Idempotency-Key`.
          */
         post: operations["ecCreatePurchaseSettlement"];
         delete?: never;
@@ -542,7 +542,7 @@ export interface paths {
         put?: never;
         /**
          * Preview purchase settlement
-         * @description Checks the body of `POST /v1/ec/purchase-settlements` and computes the document as it would be issued today, without numbering, storing or sending anything. What is wrong with the body is refused with `422`, as issuing would refuse it; what would stop issuing it right now (no plan, certificate or numbering, a business not live yet, the month's quota used up) comes back in `warnings`. Pass its `preview_id` to `POST /v1/ec/purchase-settlements?preview_id=…` to issue exactly this body.
+         * @description Checks the body of `POST /v1/ec/purchase-settlements` and computes the document as it would be issued (using `issue_date` or today in Ecuador), without numbering, storing or sending anything. What is wrong with the body is refused with `422`, as issuing would refuse it; what would stop issuing it right now (no plan, certificate or numbering, a business not live yet, the month's quota used up) comes back in `warnings`. Pass its `preview_id` to `POST /v1/ec/purchase-settlements?preview_id=…` to issue exactly this body.
          */
         post: operations["ecPreviewPurchaseSettlement"];
         delete?: never;
@@ -1113,6 +1113,46 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Provision an autonomous Sandbox account
+         * @description Creates an isolated Sandbox account, practice business (`1799999990001`), and one-time `fb_sandbox_…` API key without a browser sign-up. Available only on `api-sandbox.fiscalbase.io` (`403 sandbox_only` on Producción). Queues a six-digit code to `email` to claim ownership via `POST /v1/sandboxes/{id}/claim`; unclaimed Sandboxes and keys expire after 7 days. Safe retries with the same `Idempotency-Key` replay the `201` response with `api_key: null`.
+         */
+        post: operations["createSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim a Sandbox with the emailed code
+         * @description Confirms ownership of an agent-provisioned Sandbox using the six-digit code sent to the owner's email. Marks the account as verified, removes the 7-day key expiry, and sends the Sandbox console welcome link. Codes lock after 5 failed attempts; call `POST /v1/sandboxes` again for a fresh code or sign in directly at `sandbox.fiscalbase.io`. Available only on `api-sandbox.fiscalbase.io`.
+         */
+        post: operations["claimSandbox"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5057,7 +5097,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (always today in Ecuador). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
+             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (today in Ecuador, or the chosen past `issue_date` on a purchase settlement). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
              */
             issued_at: string | null;
             /**
@@ -5094,7 +5134,7 @@ export interface components {
             /** @enum {string} */
             object: "document";
             /**
-             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`).
+             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "invoice";
@@ -5522,7 +5562,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (always today in Ecuador). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
+             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (today in Ecuador, or the chosen past `issue_date` on a purchase settlement). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
              */
             issued_at: string | null;
             /**
@@ -5559,7 +5599,7 @@ export interface components {
             /** @enum {string} */
             object: "document";
             /**
-             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`).
+             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "credit_note";
@@ -5723,7 +5763,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (always today in Ecuador). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
+             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (today in Ecuador, or the chosen past `issue_date` on a purchase settlement). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
              */
             issued_at: string | null;
             /**
@@ -5760,7 +5800,7 @@ export interface components {
             /** @enum {string} */
             object: "document";
             /**
-             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`).
+             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "debit_note";
@@ -5922,7 +5962,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (always today in Ecuador). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
+             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (today in Ecuador, or the chosen past `issue_date` on a purchase settlement). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
              */
             issued_at: string | null;
             /**
@@ -5959,7 +5999,7 @@ export interface components {
             /** @enum {string} */
             object: "document";
             /**
-             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`).
+             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "withholding";
@@ -6202,7 +6242,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (always today in Ecuador). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
+             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (today in Ecuador, or the chosen past `issue_date` on a purchase settlement). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
              */
             issued_at: string | null;
             /**
@@ -6239,7 +6279,7 @@ export interface components {
             /** @enum {string} */
             object: "document";
             /**
-             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`).
+             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "delivery_note";
@@ -6352,7 +6392,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (always today in Ecuador). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
+             * @description When it was issued, with date and time. On a document issued here it is the moment Fiscalbase accepted and numbered it, which sets its issue date (today in Ecuador, or the chosen past `issue_date` on a purchase settlement). SRI documents carry only the date, so on an imported one (`channel` `imported`) it is the time the SRI authorized it, and null if nothing dates it.
              */
             issued_at: string | null;
             /**
@@ -6389,7 +6429,7 @@ export interface components {
             /** @enum {string} */
             object: "document";
             /**
-             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`).
+             * @description The family: `invoice`, `credit_note`, `debit_note`, `withholding`, `delivery_note` or `purchase_settlement`. Every other operation on the document is under its path (`/v1/ec/invoices/{id}/…`). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "purchase_settlement";
@@ -6480,6 +6520,11 @@ export interface components {
                     unit: "days" | "months" | "years";
                 } | null;
             }[];
+            /**
+             * @description Who collected the IVA on this purchase: `card_issuer`, `supplier` or `none`. Only `none` requires withholding 100% of the IVA on a separate withholding receipt.
+             * @enum {string}
+             */
+            iva_collected_by: "card_issuer" | "supplier" | "none";
             reimbursement: {
                 /** @enum {string} */
                 document_type: "factura" | "nota_de_venta" | "liquidacion_compra" | "nota_credito" | "nota_debito" | "guia_remision" | "comprobante_retencion" | "boleto_espectaculo" | "tiquete_maquina_registradora" | "pasaje_aereo" | "documento_institucion_financiera" | "comprobante_exterior" | "declaracion_aduanera" | "documento_autorizado_venta" | "comprobante_pago_cuotas" | "servicio_administrativo_estado" | "carta_porte_aereo" | "recap" | "nota_credito_tarjeta" | "nota_debito_tarjeta" | "comprobante_reembolso" | "retencion_presuntiva" | "liquidacion_hidrocarburos" | "comprobante_contribuciones" | "liquidacion_aseguradora" | "nota_credito_reembolso" | "nota_debito_reembolso" | "proveedor_directo_exportador" | "ingreso_exento_estado" | "nota_credito_ingreso_exento_estado" | "nota_debito_ingreso_exento_estado" | "liquidacion_bienes_muebles_usados" | "liquidacion_vehiculos_usados" | "acta_entrega_pet" | "factura_operadora_transporte" | "comprobante_socio_transporte" | "nota_credito_operadora_transporte" | "nota_debito_operadora_transporte" | "transporte_374" | "liquidacion_rise";
@@ -8244,6 +8289,11 @@ export interface components {
                     unit: "days" | "months" | "years";
                 } | null;
             }[];
+            /**
+             * @description Who collected the IVA on this purchase: `card_issuer`, `supplier` or `none`. Only `none` requires withholding 100% of the IVA on a separate withholding receipt.
+             * @enum {string}
+             */
+            iva_collected_by: "card_issuer" | "supplier" | "none";
             reimbursement: {
                 /** @enum {string} */
                 document_type: "factura" | "nota_de_venta" | "liquidacion_compra" | "nota_credito" | "nota_debito" | "guia_remision" | "comprobante_retencion" | "boleto_espectaculo" | "tiquete_maquina_registradora" | "pasaje_aereo" | "documento_institucion_financiera" | "comprobante_exterior" | "declaracion_aduanera" | "documento_autorizado_venta" | "comprobante_pago_cuotas" | "servicio_administrativo_estado" | "carta_porte_aereo" | "recap" | "nota_credito_tarjeta" | "nota_debito_tarjeta" | "comprobante_reembolso" | "retencion_presuntiva" | "liquidacion_hidrocarburos" | "comprobante_contribuciones" | "liquidacion_aseguradora" | "nota_credito_reembolso" | "nota_debito_reembolso" | "proveedor_directo_exportador" | "ingreso_exento_estado" | "nota_credito_ingreso_exento_estado" | "nota_debito_ingreso_exento_estado" | "liquidacion_bienes_muebles_usados" | "liquidacion_vehiculos_usados" | "acta_entrega_pet" | "factura_operadora_transporte" | "comprobante_socio_transporte" | "nota_credito_operadora_transporte" | "nota_debito_operadora_transporte" | "transporte_374" | "liquidacion_rise";
@@ -9190,10 +9240,11 @@ export interface components {
             /** @description With `include=total_count`: how many documents match the filters and come before the first one on this page, from newest to oldest: the page shows `offset + 1` to `offset + data.length` of `total_count`. 0 on the first page. */
             offset?: number;
         };
+        Document: components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
         DocumentPage: {
             /** @enum {string} */
             object: "list";
-            data: (components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"])[];
+            data: components["schemas"]["Document"][];
             /** @description The next page (older); null if there are no more. */
             next_cursor: string | null;
             /** @description The previous page (newer); null on the first. */
@@ -9418,6 +9469,7 @@ export interface components {
                  */
                 email?: string;
             };
+            /** @description Each invoice or quote line requires a quantity greater than zero, with up to six decimal places. A free item has a positive quantity and a zero unit price. */
             lines: {
                 /**
                  * Format: uuid
@@ -9431,9 +9483,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -9522,7 +9574,7 @@ export interface components {
                     unit: "days" | "months" | "years";
                 };
             }[];
-            /** @description Vehicle plate (`placa`): of the commercial transport service (tabla 33), three letters and four digits such as `PCM4567`, or of the vehicle fuel was dispatched to (tabla 29), `ZZZ9999` when there is none. No spaces, stored in capitals. */
+            /** @description Vehicle plate (`placa`): of the commercial transport service (tabla 33), three letters and four digits such as `PCM4567`, or of the vehicle fuel was dispatched to (tabla 29), `ZZZ9999` when there is none. No spaces, stored in capitals. For a non-taxi commercial transport contract involving multiple vehicles, use one of their plates (pad three digits with a leading zero) and include `CONTRATO` in the transport line description. */
             plate?: string;
             /** @description Tip (`propina`), up to 10 % of the subtotal before taxes. It adds to the total. */
             tip?: string;
@@ -9796,7 +9848,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -10168,6 +10220,7 @@ export interface components {
                  */
                 email?: string;
             };
+            /** @description Each invoice or quote line requires a quantity greater than zero, with up to six decimal places. A free item has a positive quantity and a zero unit price. */
             lines: {
                 /**
                  * Format: uuid
@@ -10181,9 +10234,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -10272,7 +10325,7 @@ export interface components {
                     unit: "days" | "months" | "years";
                 };
             }[];
-            /** @description Vehicle plate (`placa`): of the commercial transport service (tabla 33), three letters and four digits such as `PCM4567`, or of the vehicle fuel was dispatched to (tabla 29), `ZZZ9999` when there is none. No spaces, stored in capitals. */
+            /** @description Vehicle plate (`placa`): of the commercial transport service (tabla 33), three letters and four digits such as `PCM4567`, or of the vehicle fuel was dispatched to (tabla 29), `ZZZ9999` when there is none. No spaces, stored in capitals. For a non-taxi commercial transport contract involving multiple vehicles, use one of their plates (pad three digits with a leading zero) and include `CONTRATO` in the transport line description. */
             plate?: string;
             /** @description Tip (`propina`), up to 10 % of the subtotal before taxes. It adds to the total. */
             tip?: string;
@@ -10546,7 +10599,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -10675,9 +10728,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -10748,7 +10801,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -10885,9 +10938,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -10958,7 +11011,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -11235,9 +11288,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -11308,7 +11361,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -11441,9 +11494,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -11514,7 +11567,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -11753,7 +11806,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -12087,7 +12140,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -12758,7 +12811,7 @@ export interface components {
                     amount?: string;
                 }[];
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -13602,7 +13655,7 @@ export interface components {
                     amount?: string;
                 }[];
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -13797,7 +13850,7 @@ export interface components {
                     }[];
                 }[];
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -14033,7 +14086,7 @@ export interface components {
                     }[];
                 }[];
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -14077,7 +14130,7 @@ export interface components {
             };
         };
         /**
-         * @description The issue date is always today in Ecuador: documents are transmitted when issued.
+         * @description The issue date defaults to today in Ecuador and may be backdated up to 90 days (never in the future).
          * @example {
          *       "supplier": {
          *         "identification_type": "cedula",
@@ -14179,9 +14232,9 @@ export interface components {
                 product_id?: string;
                 code: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -14251,6 +14304,11 @@ export interface components {
                     unit: "days" | "months" | "years";
                 };
             }[];
+            /**
+             * @description Who collected the IVA on this purchase. `card_issuer`: the credit, debit or prepaid card issuer collected the 15% IVA on a foreign digital service (RALRTI art. 146.1); the card statement serves as the withholding receipt so no IVA withholding is issued. `supplier`: a supplier registered with the SRI already charged the IVA directly. `none`: nobody collected the IVA, so the buyer must withhold 100% of the IVA on a separate withholding receipt (unless the supplier is the buyer's own employee). Defaults to `card_issuer` when `supplier.identification_type` is `exterior` and every payment is by card; otherwise `none`.
+             * @enum {string}
+             */
+            iva_collected_by?: "card_issuer" | "supplier" | "none";
             /** @description Expense reimbursement (annex 5): the documents being reimbursed. We compute their totals. */
             reimbursement?: {
                 /** @description The documents being reimbursed, at least one. */
@@ -14410,7 +14468,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -14433,6 +14491,11 @@ export interface components {
             establishment?: string;
             /** @description The emission point of that establishment, such as `001`. Without it, the first active one. */
             emission_point?: string;
+            /**
+             * Format: date
+             * @description Issue date (`YYYY-MM-DD`) carried by the purchase settlement. Defaults to today in Ecuador; may be backdated up to 90 days (never in the future).
+             */
+            issue_date?: string;
             /**
              * @description Up to 20 pairs of your own, such as your order id, returned as sent and never interpreted; lists filter by them (`metadata[key]=value`).
              * @default {}
@@ -14473,7 +14536,7 @@ export interface components {
             business_id: string;
             /**
              * Format: date
-             * @description Today in Ecuador: the date it would carry.
+             * @description The issue date it would carry (today in Ecuador, or the requested past `issue_date`).
              */
             issue_date: string;
             /**
@@ -14576,6 +14639,11 @@ export interface components {
                         unit: "days" | "months" | "years";
                     } | null;
                 }[];
+                /**
+                 * @description Who collected the IVA on this purchase: `card_issuer`, `supplier` or `none`. Only `none` requires withholding 100% of the IVA on a separate withholding receipt.
+                 * @enum {string}
+                 */
+                iva_collected_by: "card_issuer" | "supplier" | "none";
                 reimbursement: {
                     /** @enum {string} */
                     document_type: "factura" | "nota_de_venta" | "liquidacion_compra" | "nota_credito" | "nota_debito" | "guia_remision" | "comprobante_retencion" | "boleto_espectaculo" | "tiquete_maquina_registradora" | "pasaje_aereo" | "documento_institucion_financiera" | "comprobante_exterior" | "declaracion_aduanera" | "documento_autorizado_venta" | "comprobante_pago_cuotas" | "servicio_administrativo_estado" | "carta_porte_aereo" | "recap" | "nota_credito_tarjeta" | "nota_debito_tarjeta" | "comprobante_reembolso" | "retencion_presuntiva" | "liquidacion_hidrocarburos" | "comprobante_contribuciones" | "liquidacion_aseguradora" | "nota_credito_reembolso" | "nota_debito_reembolso" | "proveedor_directo_exportador" | "ingreso_exento_estado" | "nota_credito_ingreso_exento_estado" | "nota_debito_ingreso_exento_estado" | "liquidacion_bienes_muebles_usados" | "liquidacion_vehiculos_usados" | "acta_entrega_pet" | "factura_operadora_transporte" | "comprobante_socio_transporte" | "nota_credito_operadora_transporte" | "nota_debito_operadora_transporte" | "transporte_374" | "liquidacion_rise";
@@ -14714,9 +14782,9 @@ export interface components {
                 product_id?: string;
                 code: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -14786,6 +14854,11 @@ export interface components {
                     unit: "days" | "months" | "years";
                 };
             }[];
+            /**
+             * @description Who collected the IVA on this purchase. `card_issuer`: the credit, debit or prepaid card issuer collected the 15% IVA on a foreign digital service (RALRTI art. 146.1); the card statement serves as the withholding receipt so no IVA withholding is issued. `supplier`: a supplier registered with the SRI already charged the IVA directly. `none`: nobody collected the IVA, so the buyer must withhold 100% of the IVA on a separate withholding receipt (unless the supplier is the buyer's own employee). Defaults to `card_issuer` when `supplier.identification_type` is `exterior` and every payment is by card; otherwise `none`.
+             * @enum {string}
+             */
+            iva_collected_by?: "card_issuer" | "supplier" | "none";
             /** @description Expense reimbursement (annex 5): the documents being reimbursed. We compute their totals. */
             reimbursement?: {
                 /** @description The documents being reimbursed, at least one. */
@@ -14945,7 +15018,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -15225,9 +15298,9 @@ export interface components {
              */
             code?: string;
             /**
-             * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+             * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
              *
-             *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+             *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
              */
             auxiliary_code?: string;
             /** @description Unit of measure. */
@@ -15316,9 +15389,9 @@ export interface components {
              */
             code?: string | null;
             /**
-             * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+             * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
              *
-             *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+             *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
              */
             auxiliary_code?: string | null;
             /** @description Unit of measure. */
@@ -15676,7 +15749,7 @@ export interface components {
             closed: boolean;
             /**
              * Format: date
-             * @description The day the SRI expects it by: the ninth digit of the RUC's day in the month after next (a semester's in August or February), moved to the next business day (Resolución NAC-DGERCGC12-00001, art. 4).
+             * @description Estimated ATS deadline based on the ninth digit of the RUC, two months after the period ends. Article 4 of NAC-DGERCGC12-00001 moves it to the next business day. If that crosses a month boundary, confirm with the SRI. Its general calendar uses the previous business day.
              * @example 2026-12-16
              */
             due_date: string;
@@ -16689,6 +16762,110 @@ export interface components {
                 included_documents: number | null;
             } | null;
         };
+        Sandbox: {
+            /** @enum {string} */
+            object: "sandbox";
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending_claim";
+            /** @enum {string} */
+            environment: "sandbox";
+            /**
+             * Format: uri
+             * @description Sandbox API host where the returned `fb_sandbox_…` key works.
+             * @example https://api-sandbox.fiscalbase.io
+             */
+            api_base_url: string;
+            /**
+             * Format: uri
+             * @description Sandbox console where the owner signs in to inspect test invoices and manage keys.
+             * @example https://sandbox.fiscalbase.io
+             */
+            console_url: string;
+            business: components["schemas"]["SandboxBusiness"];
+            /** @description One-time full-permission `fb_sandbox_…` API key. Save it locally in `.env` and never echo it in chat. Returned only on the first `201` response; idempotent replays return `null`. */
+            api_key: string | null;
+            /**
+             * @description Non-secret prefix identifying the provisioned Sandbox key.
+             * @example fb_sandbox_Ab12
+             */
+            api_key_prefix: string;
+            /**
+             * Format: date-time
+             * @description When the unclaimed Sandbox and its key expire (7 days after creation) if not confirmed.
+             */
+            expires_at: string;
+            /** @description Whether a six-digit confirmation code was queued to `email`. */
+            claim_code_sent: boolean;
+            /**
+             * Format: date-time
+             * @description When the current six-digit confirmation code expires.
+             */
+            claim_code_expires_at: string;
+        };
+        SandboxBusiness: {
+            /** Format: uuid */
+            id: string;
+            /** @example 1799999990001 */
+            ruc: string;
+            /** @example NEGOCIO DE PRUEBA S.A.S. */
+            legal_name: string;
+            /** @example 001 */
+            establishment: string;
+            /** @example 001 */
+            emission_point: string;
+        };
+        CreateSandbox: {
+            /**
+             * Format: email
+             * @description The human owner's email address. Receives the six-digit confirmation code to claim the Sandbox within 7 days.
+             * @example dev@tuempresa.ec
+             */
+            email: string;
+            /**
+             * @description Optional name of the person who will own the Sandbox.
+             * @example Ana Torres
+             */
+            name?: string;
+            agent?: components["schemas"]["SandboxAgent"];
+        };
+        SandboxAgent: {
+            /**
+             * @description Optional identifier of the AI agent or tool creating the Sandbox (for example `claude-code`, `cursor`, or `codex`).
+             * @example claude-code
+             */
+            client?: string;
+        };
+        SandboxClaim: {
+            /** @enum {string} */
+            object: "sandbox_claim";
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "claimed";
+            /** Format: date-time */
+            claimed_at: string;
+            /**
+             * Format: uri
+             * @description Sandbox console where the owner can sign in with their email.
+             * @example https://sandbox.fiscalbase.io
+             */
+            console_url: string;
+            /**
+             * Format: uri
+             * @description Human-only sign-up to activate real SRI issuing in Producción with a real RUC and `.p12` signature.
+             * @example https://app.fiscalbase.io/sign-up
+             */
+            production_sign_up_url: string;
+        };
+        ClaimSandbox: {
+            /**
+             * @description The six-digit confirmation code sent to the owner's email address.
+             * @example 482913
+             */
+            code: string;
+        };
         WebhookDeliveryList: {
             /** @enum {string} */
             object: "list";
@@ -17203,7 +17380,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /** @enum {string} */
-            source: "composer" | "counter";
+            source: "composer" | "counter" | "paused_sale";
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -17249,7 +17426,7 @@ export interface components {
              * @default composer
              * @enum {string}
              */
-            source?: "composer" | "counter";
+            source?: "composer" | "counter" | "paused_sale";
         };
         DraftList: {
             /** @enum {string} */
@@ -17427,6 +17604,7 @@ export interface components {
                  */
                 email?: string;
             };
+            /** @description Each invoice or quote line requires a quantity greater than zero, with up to six decimal places. A free item has a positive quantity and a zero unit price. */
             lines: {
                 /**
                  * Format: uuid
@@ -17440,9 +17618,9 @@ export interface components {
                  */
                 code?: string;
                 /**
-                 * @description Auxiliary code (`codigoAuxiliar`), which some lines must carry.
+                 * @description Auxiliary code (`codigoAuxiliar` on facturas, `codigoAdicional` on notas de crédito), which some lines must carry.
                  *
-                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC.
+                 *     A line at `iva_5` must carry the code of the construction material it sells, from tabla 31 (annex 23; `GET /v1/ec/catalogs/construction_materials`). A commercial transport operator, taxis aside, or one of its members carries its code from tabla 32 (annex 25; `GET /v1/ec/catalogs/transport_services`): `H492001` for the operator invoicing its client, which requires the invoice's `plate`, or `H492002` for a member invoicing the operator, which requires a buyer with a RUC. Per Res. NAC-DGERCGC26-00000059, when omitted on a non-`iva_5` factura or nota de crédito line, Fiscalbase fills it from the resolved catalog product's valid GTIN barcode (or from `code` when uncataloged and already a valid GTIN).
                  */
                 auxiliary_code?: string;
                 /** @description What the line sells (`descripcion`), on one line. */
@@ -17531,7 +17709,7 @@ export interface components {
                     unit: "days" | "months" | "years";
                 };
             }[];
-            /** @description Vehicle plate (`placa`): of the commercial transport service (tabla 33), three letters and four digits such as `PCM4567`, or of the vehicle fuel was dispatched to (tabla 29), `ZZZ9999` when there is none. No spaces, stored in capitals. */
+            /** @description Vehicle plate (`placa`): of the commercial transport service (tabla 33), three letters and four digits such as `PCM4567`, or of the vehicle fuel was dispatched to (tabla 29), `ZZZ9999` when there is none. No spaces, stored in capitals. For a non-taxi commercial transport contract involving multiple vehicles, use one of their plates (pad three digits with a leading zero) and include `CONTRATO` in the transport line description. */
             plate?: string;
             /** @description Tip (`propina`), up to 10 % of the subtotal before taxes. It adds to the total. */
             tip?: string;
@@ -17805,7 +17983,7 @@ export interface components {
                 /** @description The amount, in dollars. */
                 amount: string;
             }[];
-            /** @description The fiscal machine the document is issued from (annex 13). Only when one issues it. */
+            /** @description Optional details of the fiscal machine that issued the document. */
             fiscal_machine?: {
                 /** @description Brand (`marca`). */
                 brand: string;
@@ -17840,6 +18018,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "key_not_permitted",
+                 *       "code": "key_permission_insufficient",
+                 *       "title": "Your key doesn't have the permission for this",
+                 *       "status": 403,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#key_permission_insufficient",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17849,6 +18037,41 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "invalid_request",
+                 *       "title": "The request is not valid",
+                 *       "status": 422,
+                 *       "errors": [
+                 *         {
+                 *           "path": "Fiscalbase-Emission-Point",
+                 *           "code": "emission_point_not_found",
+                 *           "message": "This business has no emission point with this id in this environment",
+                 *           "documentation_url": "https://docs.fiscalbase.io/reference/codes#emission_point_not_found"
+                 *         }
+                 *       ],
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description An unexpected server error (`type: "internal"`, `code: "internal_error"`). Safe to retry with the original `Idempotency-Key`; include `request_id` if you contact support. */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "internal",
+                 *       "code": "internal_error",
+                 *       "title": "Something failed on our side",
+                 *       "status": 500,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#internal_error",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17858,6 +18081,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "invalid_request",
+                 *       "code": "body_not_json",
+                 *       "title": "The body isn't valid JSON",
+                 *       "status": 400,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#body_not_json",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17867,6 +18100,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "invalid_request",
+                 *       "code": "content_type_unsupported",
+                 *       "title": "The body's 'Content-Type' isn't one this route reads",
+                 *       "status": 400,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#content_type_unsupported",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17876,6 +18119,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "invalid_request",
+                 *       "code": "body_not_json",
+                 *       "title": "The body isn't valid JSON",
+                 *       "status": 400,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#body_not_json",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17885,6 +18138,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "payload_too_large",
+                 *       "code": "request_too_large",
+                 *       "title": "The request is too large",
+                 *       "status": 413,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#request_too_large",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17894,6 +18157,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "conflict",
+                 *       "code": "idempotency_key_reused",
+                 *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                 *       "status": 409,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17906,6 +18179,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "rate_limited",
+                 *       "code": "too_many_requests",
+                 *       "title": "Too many requests",
+                 *       "status": 429,
+                 *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#too_many_requests",
+                 *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -17923,16 +18206,16 @@ export interface components {
         Metadata: {
             [key: string]: string;
         };
-        /** @description The resource UUID. */
-        Id: string;
         /** @description Send the same key to retry safely: a repeat of the same request answers what the first answered, without doing it again. Keys are scoped to the business the call acts for and its environment; the same key with another request is `409 idempotency_key_reused`. */
         IdempotencyKeyOptional: string;
         /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
         IdempotencyKeyRequired: string;
         /** @description The emission point (`GET /v1/ec/emission-points`) the documents this call issues are numbered at, when their body names no `establishment` or `emission_point`. One the business lacks in the call's environment is `422 emission_point_not_found`. It beats the key's default emission point. */
         FiscalbaseEmissionPoint: string;
-        /** @description The month, `yyyy-mm`. A RIMPE business files by semester: name it by its last month, `yyyy-06` or `yyyy-12`. */
+        /** @description The reporting month, `yyyy-mm`. For a semester use its last month, `yyyy-06` or `yyyy-12`. */
         Period: string;
+        /** @description Set `monthly` for one month, including June or December. Omit it for the default (a semester for RIMPE, one month otherwise). Use the same frequency for the preview and ZIP. */
+        Frequency: "monthly";
         /** @description The webhook delivery UUID. */
         DeliveryId: string;
     };
@@ -17990,7 +18273,7 @@ export interface operations {
                 "updated_at[lte]"?: components["parameters"]["UpdatedAtLte"];
                 /** @description `total_count` adds where the page sits among the documents the filters select: `total_count` and `offset`. Leave it out when you only page. */
                 include?: "total_count";
-                /** @description Only these types, by their `object`; repeat it for several (`type=invoice&type=credit_note`). Without it, all of them. */
+                /** @description Only these types, by their `type`; repeat it for several (`type=invoice&type=credit_note`). Without it, all of them. */
                 type?: ("invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement") | ("invoice" | "credit_note" | "debit_note" | "withholding" | "delivery_note" | "purchase_settlement")[];
                 /** @description Only those whose `metadata` has exactly these pairs, for example `metadata[order_id]=5812345678901`. Up to 20; all must match. */
                 metadata?: components["parameters"]["Metadata"];
@@ -18009,6 +18292,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-564a-7879-8d17-ff580fe56ba7",
+                     *           "object": "document",
+                     *           "type": "purchase_settlement",
+                     *           "country": "ec",
+                     *           "currency": "USD",
+                     *           "environment": "sandbox",
+                     *           "status": "pending",
+                     *           "status_transitions": {
+                     *             "pending": "2026-12-28T21:51:45.483Z"
+                     *           },
+                     *           "business_id": "01a2bea3-5648-702e-9a32-621bb2cad3d4",
+                     *           "number": "001-001-000000001",
+                     *           "access_key": "2812202603179214673900110010010000000019897802416",
+                     *           "authorization": null,
+                     *           "sri_messages": [],
+                     *           "metadata": {},
+                     *           "channel": "api",
+                     *           "import_id": null,
+                     *           "verification": null,
+                     *           "listing": null,
+                     *           "issued_at": "2026-12-28T21:51:45.215Z",
+                     *           "delivery_status": null,
+                     *           "emails": [],
+                     *           "portal_views": 0,
+                     *           "portal_last_viewed_at": null,
+                     *           "ice": "0.00",
+                     *           "iva": "0.00",
+                     *           "lines": [
+                     *             {
+                     *               "net": "260.00",
+                     *               "code": "ART-9",
+                     *               "unit": null,
+                     *               "taxes": [
+                     *                 {
+                     *                   "base": "260.00",
+                     *                   "rate": "iva_0",
+                     *                   "type": "iva",
+                     *                   "value": "0.00"
+                     *                 }
+                     *               ],
+                     *               "discount": "0.00",
+                     *               "quantity": "4",
+                     *               "unit_price": "65",
+                     *               "description": "Tapices de lana",
+                     *               "auxiliary_code": null,
+                     *               "additional_info": [],
+                     *               "unsubsidized_price": null
+                     *             }
+                     *           ],
+                     *           "taxes": [
+                     *             {
+                     *               "base": "260.00",
+                     *               "rate": "iva_0",
+                     *               "type": "iva",
+                     *               "value": "0.00",
+                     *               "refund": null,
+                     *               "additional_discount": null
+                     *             }
+                     *           ],
+                     *           "total": "260.00",
+                     *           "irbpnr": "0.00",
+                     *           "discount": "0.00",
+                     *           "payments": [
+                     *             {
+                     *               "term": null,
+                     *               "amount": "260.00",
+                     *               "method": "sin_sistema_financiero"
+                     *             }
+                     *           ],
+                     *           "iva_collected_by": "none",
+                     *           "subtotal": "260.00",
+                     *           "supplier": {
+                     *             "name": "ROSA QUISHPE",
+                     *             "email": "rosa.quishpe@example.ec",
+                     *             "address": "Guano, Chimborazo",
+                     *             "identification": "0603456781",
+                     *             "identification_type": "cedula"
+                     *           },
+                     *           "issue_date": "2026-12-28",
+                     *           "negotiable": null,
+                     *           "reimbursement": null,
+                     *           "fiscal_machine": null,
+                     *           "additional_info": [],
+                     *           "created_at": "2026-12-28T21:51:45.215Z",
+                     *           "updated_at": "2026-12-28T21:51:45.215Z",
+                     *           "tax_support": null
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["DocumentList"];
                 };
             };
@@ -18020,6 +18400,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18032,10 +18422,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetDocument: {
@@ -18044,7 +18450,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18216,7 +18622,7 @@ export interface operations {
                      *       "quote_id": null
                      *     }
                      */
-                    "application/json": components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description The API key is missing or invalid */
@@ -18227,6 +18633,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18239,6 +18655,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18250,10 +18676,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListDocumentTimeline: {
@@ -18275,7 +18717,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18289,6 +18731,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-6b7e-7bc4-a881-dec83bdfcdf0",
+                     *           "object": "timeline_entry",
+                     *           "document_id": "01a2bea3-6b3e-72ef-bf1b-941ce2d6f3e4",
+                     *           "type": "annulled",
+                     *           "revision": 1,
+                     *           "data": {
+                     *             "reason": "Precio equivocado",
+                     *             "annulled_on": "2026-12-28"
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:50.647Z",
+                     *           "updated_at": "2026-12-28T21:51:50.647Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-6b46-778e-9a32-602be59e8dd8",
+                     *           "object": "timeline_entry",
+                     *           "document_id": "01a2bea3-6b3e-72ef-bf1b-941ce2d6f3e4",
+                     *           "type": "accepted",
+                     *           "revision": 1,
+                     *           "data": {},
+                     *           "created_at": "2026-12-28T21:51:50.584Z",
+                     *           "updated_at": "2026-12-28T21:51:50.584Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["TimelineEntryList"];
                 };
             };
@@ -18300,6 +18774,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18312,6 +18796,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18323,10 +18817,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecAnnulDocument: {
@@ -18338,7 +18848,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18521,7 +19031,7 @@ export interface operations {
                      *       "quote_id": null
                      *     }
                      */
-                    "application/json": components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             400: components["responses"]["BodyNotJson"];
@@ -18533,6 +19043,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18545,6 +19065,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18556,6 +19086,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18568,10 +19108,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecRenumberDocument: {
@@ -18583,7 +19139,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18597,7 +19153,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
+                    /**
+                     * @example {
+                     *       "id": "01a2bea3-6b33-751c-9ab0-db5005ea2490",
+                     *       "object": "document",
+                     *       "type": "invoice",
+                     *       "country": "ec",
+                     *       "currency": "USD",
+                     *       "environment": "sandbox",
+                     *       "status": "pending",
+                     *       "status_transitions": {
+                     *         "pending": "2026-12-28T21:51:50.862Z"
+                     *       },
+                     *       "business_id": "01a2bea3-6b88-7202-89b7-daab2db3b437",
+                     *       "number": "001-001-000000003",
+                     *       "access_key": "2812202601179214673900110010010000000030246396811",
+                     *       "authorization": null,
+                     *       "sri_messages": [],
+                     *       "metadata": {},
+                     *       "channel": "api",
+                     *       "import_id": null,
+                     *       "verification": null,
+                     *       "listing": null,
+                     *       "issued_at": "2026-12-28T21:51:50.569Z",
+                     *       "delivery_status": null,
+                     *       "emails": [],
+                     *       "portal_views": 0,
+                     *       "portal_last_viewed_at": null,
+                     *       "ice": "0.00",
+                     *       "iva": "36.00",
+                     *       "tip": "0.00",
+                     *       "buyer": {
+                     *         "name": "FERRETERÍA EL SOL S.A.",
+                     *         "email": "compras@elsol.ec",
+                     *         "address": "Av. 10 de Agosto N21-44, Quito",
+                     *         "identification": "1790012345001",
+                     *         "identification_type": "ruc"
+                     *       },
+                     *       "lines": [
+                     *         {
+                     *           "net": "240.00",
+                     *           "code": "SKU-1",
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "base": "240.00",
+                     *               "rate": "iva_15",
+                     *               "type": "iva",
+                     *               "value": "36.00"
+                     *             }
+                     *           ],
+                     *           "discount": "0.00",
+                     *           "quantity": "2",
+                     *           "unit_price": "120",
+                     *           "description": "Taladro percutor",
+                     *           "auxiliary_code": null,
+                     *           "additional_info": [],
+                     *           "unsubsidized_price": null
+                     *         },
+                     *         {
+                     *           "net": "9.00",
+                     *           "code": "SKU-1",
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "base": "9.00",
+                     *               "rate": "iva_0",
+                     *               "type": "iva",
+                     *               "value": "0.00"
+                     *             }
+                     *           ],
+                     *           "discount": "0.00",
+                     *           "quantity": "2",
+                     *           "unit_price": "4.5",
+                     *           "description": "Guantes",
+                     *           "auxiliary_code": null,
+                     *           "additional_info": [],
+                     *           "unsubsidized_price": null
+                     *         }
+                     *       ],
+                     *       "plate": null,
+                     *       "taxes": [
+                     *         {
+                     *           "base": "240.00",
+                     *           "rate": "iva_15",
+                     *           "type": "iva",
+                     *           "value": "36.00",
+                     *           "refund": null,
+                     *           "additional_discount": null
+                     *         },
+                     *         {
+                     *           "base": "9.00",
+                     *           "rate": "iva_0",
+                     *           "type": "iva",
+                     *           "value": "0.00",
+                     *           "refund": null,
+                     *           "additional_discount": null
+                     *         }
+                     *       ],
+                     *       "total": "285.00",
+                     *       "export": null,
+                     *       "irbpnr": "0.00",
+                     *       "subsidy": null,
+                     *       "discount": "0.00",
+                     *       "payments": [
+                     *         {
+                     *           "term": {
+                     *             "unit": "days",
+                     *             "length": 30
+                     *           },
+                     *           "amount": "285.00",
+                     *           "method": "tarjeta_credito"
+                     *         }
+                     *       ],
+                     *       "subtotal": "249.00",
+                     *       "issue_date": "2026-12-28",
+                     *       "negotiable": null,
+                     *       "withheld_iva": null,
+                     *       "withholdings": [],
+                     *       "compensations": [],
+                     *       "reimbursement": null,
+                     *       "fiscal_machine": null,
+                     *       "withheld_renta": null,
+                     *       "additional_info": [
+                     *         {
+                     *           "name": "Orden de compra",
+                     *           "value": "OC-1041"
+                     *         }
+                     *       ],
+                     *       "third_party_charges": [],
+                     *       "delivery_note_number": null,
+                     *       "substitute_delivery_note": null,
+                     *       "created_at": "2026-12-28T21:51:50.569Z",
+                     *       "updated_at": "2026-12-28T21:51:50.862Z",
+                     *       "credit_balance": "285.00",
+                     *       "receivable": {
+                     *         "object": "receivable",
+                     *         "state": "open",
+                     *         "currency": "USD",
+                     *         "amount": "285.00",
+                     *         "collected": "0.00",
+                     *         "withheld": "0.00",
+                     *         "credited": "0.00",
+                     *         "balance": "285.00",
+                     *         "next_due_date": "2027-01-27",
+                     *         "overdue_days": 0,
+                     *         "collect_later": false,
+                     *         "installments": [
+                     *           {
+                     *             "amount": "285.00",
+                     *             "due_date": "2027-01-27",
+                     *             "balance": "285.00"
+                     *           }
+                     *         ],
+                     *         "closed_on": null
+                     *       },
+                     *       "quote_id": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description The API key is missing or invalid */
@@ -18608,6 +19322,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18619,6 +19343,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18631,6 +19365,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18642,6 +19386,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18653,10 +19407,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecRefreshDocumentStatus: {
@@ -18668,7 +19438,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18682,7 +19452,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
+                    /**
+                     * @example {
+                     *       "id": "01a2bea3-99bd-72d1-a416-b4acde73e74a",
+                     *       "object": "document",
+                     *       "type": "invoice",
+                     *       "country": "ec",
+                     *       "currency": "USD",
+                     *       "environment": "sandbox",
+                     *       "status": "pending",
+                     *       "status_transitions": {
+                     *         "pending": "2026-12-28T21:52:02.750Z"
+                     *       },
+                     *       "business_id": "01a2bea3-9aa7-77f5-8523-4ef25782e1f4",
+                     *       "number": "001-001-000000001",
+                     *       "access_key": "2812202601179214673900110010010000000011693083816",
+                     *       "authorization": null,
+                     *       "sri_messages": [],
+                     *       "metadata": {},
+                     *       "channel": "api",
+                     *       "import_id": null,
+                     *       "verification": null,
+                     *       "listing": null,
+                     *       "issued_at": "2026-12-28T21:52:02.489Z",
+                     *       "delivery_status": null,
+                     *       "emails": [],
+                     *       "portal_views": 0,
+                     *       "portal_last_viewed_at": null,
+                     *       "ice": "0.00",
+                     *       "iva": "36.00",
+                     *       "tip": "0.00",
+                     *       "buyer": {
+                     *         "name": "Ferretería El Sol",
+                     *         "email": "compras@elsol.ec",
+                     *         "address": null,
+                     *         "identification": "1790012345001",
+                     *         "identification_type": "ruc"
+                     *       },
+                     *       "lines": [
+                     *         {
+                     *           "net": "240.00",
+                     *           "code": "SKU-1",
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "base": "240.00",
+                     *               "rate": "iva_15",
+                     *               "type": "iva",
+                     *               "value": "36.00"
+                     *             }
+                     *           ],
+                     *           "discount": "0.00",
+                     *           "quantity": "2",
+                     *           "unit_price": "120",
+                     *           "description": "Taladro percutor",
+                     *           "auxiliary_code": null,
+                     *           "additional_info": [],
+                     *           "unsubsidized_price": null
+                     *         },
+                     *         {
+                     *           "net": "9.00",
+                     *           "code": "SKU-1",
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "base": "9.00",
+                     *               "rate": "iva_0",
+                     *               "type": "iva",
+                     *               "value": "0.00"
+                     *             }
+                     *           ],
+                     *           "discount": "0.00",
+                     *           "quantity": "2",
+                     *           "unit_price": "4.5",
+                     *           "description": "Guantes",
+                     *           "auxiliary_code": null,
+                     *           "additional_info": [],
+                     *           "unsubsidized_price": null
+                     *         }
+                     *       ],
+                     *       "plate": null,
+                     *       "taxes": [
+                     *         {
+                     *           "base": "240.00",
+                     *           "rate": "iva_15",
+                     *           "type": "iva",
+                     *           "value": "36.00",
+                     *           "refund": null,
+                     *           "additional_discount": null
+                     *         },
+                     *         {
+                     *           "base": "9.00",
+                     *           "rate": "iva_0",
+                     *           "type": "iva",
+                     *           "value": "0.00",
+                     *           "refund": null,
+                     *           "additional_discount": null
+                     *         }
+                     *       ],
+                     *       "total": "285.00",
+                     *       "export": null,
+                     *       "irbpnr": "0.00",
+                     *       "subsidy": null,
+                     *       "discount": "0.00",
+                     *       "payments": [
+                     *         {
+                     *           "term": {
+                     *             "unit": "days",
+                     *             "length": 30
+                     *           },
+                     *           "amount": "285.00",
+                     *           "method": "tarjeta_credito"
+                     *         }
+                     *       ],
+                     *       "subtotal": "249.00",
+                     *       "issue_date": "2026-12-28",
+                     *       "negotiable": null,
+                     *       "withheld_iva": null,
+                     *       "withholdings": [],
+                     *       "compensations": [],
+                     *       "reimbursement": null,
+                     *       "fiscal_machine": null,
+                     *       "withheld_renta": null,
+                     *       "additional_info": [
+                     *         {
+                     *           "name": "Orden de compra",
+                     *           "value": "OC-1041"
+                     *         }
+                     *       ],
+                     *       "third_party_charges": [],
+                     *       "delivery_note_number": null,
+                     *       "substitute_delivery_note": null,
+                     *       "created_at": "2026-12-28T21:52:02.489Z",
+                     *       "updated_at": "2026-12-28T21:52:02.489Z",
+                     *       "credit_balance": "285.00",
+                     *       "receivable": {
+                     *         "object": "receivable",
+                     *         "state": "open",
+                     *         "currency": "USD",
+                     *         "amount": "285.00",
+                     *         "collected": "0.00",
+                     *         "withheld": "0.00",
+                     *         "credited": "0.00",
+                     *         "balance": "285.00",
+                     *         "next_due_date": "2027-01-27",
+                     *         "overdue_days": 0,
+                     *         "collect_later": false,
+                     *         "installments": [
+                     *           {
+                     *             "amount": "285.00",
+                     *             "due_date": "2027-01-27",
+                     *             "balance": "285.00"
+                     *           }
+                     *         ],
+                     *         "closed_on": null
+                     *       },
+                     *       "quote_id": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description The check was queued: the document, still unchanged */
@@ -18693,7 +19621,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
+                    /**
+                     * @example {
+                     *       "id": "01a2bea3-99bd-72d1-a416-b4acde73e74a",
+                     *       "object": "document",
+                     *       "type": "invoice",
+                     *       "country": "ec",
+                     *       "currency": "USD",
+                     *       "environment": "sandbox",
+                     *       "status": "pending",
+                     *       "status_transitions": {
+                     *         "pending": "2026-12-28T21:52:02.750Z"
+                     *       },
+                     *       "business_id": "01a2bea3-9aa7-77f5-8523-4ef25782e1f4",
+                     *       "number": "001-001-000000001",
+                     *       "access_key": "2812202601179214673900110010010000000011693083816",
+                     *       "authorization": null,
+                     *       "sri_messages": [],
+                     *       "metadata": {},
+                     *       "channel": "api",
+                     *       "import_id": null,
+                     *       "verification": null,
+                     *       "listing": null,
+                     *       "issued_at": "2026-12-28T21:52:02.489Z",
+                     *       "delivery_status": null,
+                     *       "emails": [],
+                     *       "portal_views": 0,
+                     *       "portal_last_viewed_at": null,
+                     *       "ice": "0.00",
+                     *       "iva": "36.00",
+                     *       "tip": "0.00",
+                     *       "buyer": {
+                     *         "name": "Ferretería El Sol",
+                     *         "email": "compras@elsol.ec",
+                     *         "address": null,
+                     *         "identification": "1790012345001",
+                     *         "identification_type": "ruc"
+                     *       },
+                     *       "lines": [
+                     *         {
+                     *           "net": "240.00",
+                     *           "code": "SKU-1",
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "base": "240.00",
+                     *               "rate": "iva_15",
+                     *               "type": "iva",
+                     *               "value": "36.00"
+                     *             }
+                     *           ],
+                     *           "discount": "0.00",
+                     *           "quantity": "2",
+                     *           "unit_price": "120",
+                     *           "description": "Taladro percutor",
+                     *           "auxiliary_code": null,
+                     *           "additional_info": [],
+                     *           "unsubsidized_price": null
+                     *         },
+                     *         {
+                     *           "net": "9.00",
+                     *           "code": "SKU-1",
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "base": "9.00",
+                     *               "rate": "iva_0",
+                     *               "type": "iva",
+                     *               "value": "0.00"
+                     *             }
+                     *           ],
+                     *           "discount": "0.00",
+                     *           "quantity": "2",
+                     *           "unit_price": "4.5",
+                     *           "description": "Guantes",
+                     *           "auxiliary_code": null,
+                     *           "additional_info": [],
+                     *           "unsubsidized_price": null
+                     *         }
+                     *       ],
+                     *       "plate": null,
+                     *       "taxes": [
+                     *         {
+                     *           "base": "240.00",
+                     *           "rate": "iva_15",
+                     *           "type": "iva",
+                     *           "value": "36.00",
+                     *           "refund": null,
+                     *           "additional_discount": null
+                     *         },
+                     *         {
+                     *           "base": "9.00",
+                     *           "rate": "iva_0",
+                     *           "type": "iva",
+                     *           "value": "0.00",
+                     *           "refund": null,
+                     *           "additional_discount": null
+                     *         }
+                     *       ],
+                     *       "total": "285.00",
+                     *       "export": null,
+                     *       "irbpnr": "0.00",
+                     *       "subsidy": null,
+                     *       "discount": "0.00",
+                     *       "payments": [
+                     *         {
+                     *           "term": {
+                     *             "unit": "days",
+                     *             "length": 30
+                     *           },
+                     *           "amount": "285.00",
+                     *           "method": "tarjeta_credito"
+                     *         }
+                     *       ],
+                     *       "subtotal": "249.00",
+                     *       "issue_date": "2026-12-28",
+                     *       "negotiable": null,
+                     *       "withheld_iva": null,
+                     *       "withholdings": [],
+                     *       "compensations": [],
+                     *       "reimbursement": null,
+                     *       "fiscal_machine": null,
+                     *       "withheld_renta": null,
+                     *       "additional_info": [
+                     *         {
+                     *           "name": "Orden de compra",
+                     *           "value": "OC-1041"
+                     *         }
+                     *       ],
+                     *       "third_party_charges": [],
+                     *       "delivery_note_number": null,
+                     *       "substitute_delivery_note": null,
+                     *       "created_at": "2026-12-28T21:52:02.489Z",
+                     *       "updated_at": "2026-12-28T21:52:02.489Z",
+                     *       "credit_balance": "285.00",
+                     *       "receivable": {
+                     *         "object": "receivable",
+                     *         "state": "open",
+                     *         "currency": "USD",
+                     *         "amount": "285.00",
+                     *         "collected": "0.00",
+                     *         "withheld": "0.00",
+                     *         "credited": "0.00",
+                     *         "balance": "285.00",
+                     *         "next_due_date": "2027-01-27",
+                     *         "overdue_days": 0,
+                     *         "collect_later": false,
+                     *         "installments": [
+                     *           {
+                     *             "amount": "285.00",
+                     *             "due_date": "2027-01-27",
+                     *             "balance": "285.00"
+                     *           }
+                     *         ],
+                     *         "closed_on": null
+                     *       },
+                     *       "quote_id": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description The API key is missing or invalid */
@@ -18704,6 +19790,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18716,6 +19812,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18728,6 +19834,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18739,9 +19860,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "rate_limited",
+                     *       "code": "status_refreshed_recently",
+                     *       "title": "We asked the SRI about this document a moment ago.",
+                     *       "status": 429,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#status_refreshed_recently",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            500: components["responses"]["InternalError"];
         };
     };
     ecEmailDocument: {
@@ -18753,7 +19885,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18778,6 +19910,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "email",
+                     *       "document_id": "01a21860-3e47-76b4-9086-dcf235acf721",
+                     *       "to": [
+                     *         "dev@example.com"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["EmailQueued"];
                 };
             };
@@ -18790,6 +19931,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18802,6 +19953,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18813,6 +19974,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18825,10 +19996,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPrintDocumentTicket: {
@@ -18848,7 +20035,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18875,6 +20062,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18887,6 +20084,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18898,6 +20105,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "document_not_authorized",
+                     *       "title": "The document is in status '', not 'authorized'.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_authorized",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18909,10 +20126,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDownloadDocumentXml: {
@@ -18921,7 +20154,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -18946,6 +20179,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18958,6 +20201,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18969,6 +20222,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "document_not_authorized",
+                     *       "title": "The document is in status '', not 'authorized'.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_authorized",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -18980,10 +20243,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDownloadDocumentPdf: {
@@ -18992,7 +20271,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -19017,6 +20296,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19029,6 +20318,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19040,6 +20339,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "document_not_authorized",
+                     *       "title": "The document is in status '', not 'authorized'.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_authorized",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19051,10 +20360,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateInvoice: {
@@ -19310,6 +20635,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19321,6 +20656,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19333,6 +20678,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19345,10 +20700,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPreviewInvoice: {
@@ -19518,6 +20889,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19530,6 +20911,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_set_up",
+                     *       "title": "There is no active numbering for '' in ''.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_set_up",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19542,10 +20933,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecResubmitInvoice: {
@@ -19557,7 +20964,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -19802,6 +21209,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19813,6 +21230,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19825,6 +21252,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19836,6 +21273,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -19848,10 +21295,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateCreditNote: {
@@ -20013,6 +21476,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20024,6 +21497,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20036,6 +21519,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20048,10 +21541,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPreviewCreditNote: {
@@ -20191,6 +21700,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20203,6 +21722,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_set_up",
+                     *       "title": "There is no active numbering for '' in ''.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_set_up",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20215,10 +21744,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecResubmitCreditNote: {
@@ -20230,7 +21775,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -20376,6 +21921,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20387,6 +21942,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20399,6 +21964,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20410,6 +21985,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20422,10 +22007,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateDebitNote: {
@@ -20617,6 +22218,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20628,6 +22239,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20640,6 +22261,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20652,10 +22283,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPreviewDebitNote: {
@@ -20825,6 +22472,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20837,6 +22494,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_set_up",
+                     *       "title": "There is no active numbering for '' in ''.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_set_up",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -20849,10 +22516,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecResubmitDebitNote: {
@@ -20864,7 +22547,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -21040,6 +22723,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21051,6 +22744,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21063,6 +22766,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21074,6 +22787,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21086,10 +22809,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateWithholding: {
@@ -21278,6 +23017,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21289,6 +23038,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21301,6 +23060,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21313,10 +23082,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPreviewWithholding: {
@@ -21483,6 +23268,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21495,6 +23290,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_set_up",
+                     *       "title": "There is no active numbering for '' in ''.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_set_up",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21507,10 +23312,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecResubmitWithholding: {
@@ -21522,7 +23343,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -21695,6 +23516,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21706,6 +23537,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21718,6 +23559,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21729,6 +23580,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21741,10 +23602,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateDeliveryNote: {
@@ -21928,6 +23805,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21939,6 +23826,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21951,6 +23848,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -21963,10 +23870,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPreviewDeliveryNote: {
@@ -22128,6 +24051,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22140,6 +24073,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_set_up",
+                     *       "title": "There is no active numbering for '' in ''.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_set_up",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22152,10 +24095,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecResubmitDeliveryNote: {
@@ -22167,7 +24126,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -22335,6 +24294,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22346,6 +24315,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22358,6 +24337,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22369,6 +24358,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22381,10 +24380,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreatePurchaseSettlement: {
@@ -22519,6 +24534,7 @@ export interface operations {
                      *           "method": "sin_sistema_financiero"
                      *         }
                      *       ],
+                     *       "iva_collected_by": "none",
                      *       "subtotal": "260.00",
                      *       "supplier": {
                      *         "name": "ROSA QUISHPE",
@@ -22549,6 +24565,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22560,6 +24586,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22572,6 +24608,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22584,10 +24630,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecPreviewPurchaseSettlement: {
@@ -22710,6 +24772,7 @@ export interface operations {
                      *             "term": null
                      *           }
                      *         ],
+                     *         "iva_collected_by": "none",
                      *         "reimbursement": null,
                      *         "negotiable": null,
                      *         "fiscal_machine": null,
@@ -22729,6 +24792,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22741,6 +24814,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_set_up",
+                     *       "title": "There is no active numbering for '' in ''.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_set_up",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22753,10 +24836,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecResubmitPurchaseSettlement: {
@@ -22768,7 +24867,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -22887,6 +24986,7 @@ export interface operations {
                      *           "method": "sin_sistema_financiero"
                      *         }
                      *       ],
+                     *       "iva_collected_by": "none",
                      *       "subtotal": "260.00",
                      *       "supplier": {
                      *         "name": "ROSA QUISHPE",
@@ -22917,6 +25017,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22928,6 +25038,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22940,6 +25060,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22951,6 +25081,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -22963,10 +25103,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetTaxpayer: {
@@ -23032,6 +25188,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23044,6 +25210,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "taxpayer_not_found",
+                     *       "title": "The SRI has no one with this identification",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#taxpayer_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23055,10 +25231,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
             /** @description The SRI cannot be reached and there is no cached response */
             503: {
                 headers: {
@@ -23067,6 +25259,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "authority_unavailable",
+                     *       "code": "registry_unavailable",
+                     *       "title": "The SRI registry can't be queried right now",
+                     *       "status": 503,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#registry_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23108,6 +25310,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-8205-7523-b438-22648c0d4e13",
+                     *           "object": "contact",
+                     *           "environment": "sandbox",
+                     *           "business_id": "01a2bea3-82c0-722b-94ab-cbb7df9efe14",
+                     *           "identification_type": "ruc",
+                     *           "identification": "1590011950001",
+                     *           "name": "OTRO CLIENTE S.A.",
+                     *           "email": "otro@example.com",
+                     *           "address": null,
+                     *           "payment_term_days": null,
+                     *           "phone": null,
+                     *           "archived_at": null,
+                     *           "last_issue_date": null,
+                     *           "sri_status": null,
+                     *           "created_at": "2026-12-28T21:51:56.415Z",
+                     *           "updated_at": "2026-12-28T21:51:56.415Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["ContactList"];
                 };
             };
@@ -23119,6 +25348,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23131,10 +25370,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateContact: {
@@ -23202,6 +25457,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23214,6 +25479,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23226,10 +25501,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetContact: {
@@ -23238,7 +25529,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -23283,6 +25574,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23295,6 +25596,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "contact_not_found",
+                     *       "title": "You haven't issued documents to this person",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#contact_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23306,10 +25617,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateContact: {
@@ -23318,7 +25645,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -23373,6 +25700,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23385,6 +25722,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "contact_not_found",
+                     *       "title": "You haven't issued documents to this person",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#contact_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23397,10 +25744,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListProducts: {
@@ -23410,8 +25773,10 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `next_cursor` or `prev_cursor` of a previous response. Without a cursor, the first page. */
                 cursor?: string;
-                /** @description Words of the description (ignoring case and accents), or the start of a barcode. Every word must match. */
+                /** @description Words of the description (ignoring case and accents), or the start of a barcode or primary code. Every word must match. */
                 q?: string;
+                /** @description Only products with this exact primary code. */
+                code?: string;
                 /** @description Only the product for sale that carries exactly this barcode: the answer to a scan, one product or none. */
                 barcode?: string;
                 /** @description `true`: only the favourites. `false`: only those that aren't. */
@@ -23441,6 +25806,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-5780-7de8-b6ed-fc8034019a80",
+                     *           "object": "product",
+                     *           "business_id": "01a2bea3-5752-72d9-91e3-ad224a9ce31b",
+                     *           "environment": "sandbox",
+                     *           "description": "Gaseosa 500 ml",
+                     *           "unit_price": "1",
+                     *           "currency": "USD",
+                     *           "tourism_service": false,
+                     *           "sold_by": "unit",
+                     *           "barcode": null,
+                     *           "code": "00001",
+                     *           "auxiliary_code": null,
+                     *           "unit": null,
+                     *           "taxes": [
+                     *             {
+                     *               "rate": "iva_15",
+                     *               "type": "iva"
+                     *             }
+                     *           ],
+                     *           "additional_info": [],
+                     *           "category_id": null,
+                     *           "favorite": false,
+                     *           "position": 0,
+                     *           "image": null,
+                     *           "tracks_stock": false,
+                     *           "stock": null,
+                     *           "archived_at": null,
+                     *           "created_at": "2026-12-28T21:51:45.527Z",
+                     *           "updated_at": "2026-12-28T21:51:45.527Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["ProductList"];
                 };
             };
@@ -23452,6 +25857,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23464,10 +25879,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateProduct: {
@@ -23558,6 +25989,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23570,6 +26011,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23582,10 +26033,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetProduct: {
@@ -23594,7 +26061,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -23652,6 +26119,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23664,6 +26141,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "product_not_found",
+                     *       "title": "There is no product with this id or barcode",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#product_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23675,10 +26162,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateProduct: {
@@ -23687,7 +26190,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -23755,6 +26258,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23767,6 +26280,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "product_not_found",
+                     *       "title": "There is no product with this id or barcode",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#product_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23778,6 +26301,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "barcode_taken",
+                     *       "title": "Another product of this business that is for sale has this barcode",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#barcode_taken",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23790,10 +26323,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListStockLevels: {
@@ -23830,6 +26379,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-5c4a-7453-bacb-8ae2af675d02",
+                     *           "object": "stock_level",
+                     *           "product_id": "01a2bea3-5c31-7219-aecf-bd4364e2e5e9",
+                     *           "establishment_id": "01a2bea3-5c6e-737c-a635-5657db926cf4",
+                     *           "on_hand": "2",
+                     *           "reorder_point": null,
+                     *           "status": "in_stock",
+                     *           "created_at": "2026-12-28T21:51:46.759Z",
+                     *           "updated_at": "2026-12-28T21:51:46.759Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["StockLevelList"];
                 };
             };
@@ -23841,6 +26410,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23853,10 +26432,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListStockMovements: {
@@ -23897,6 +26492,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "stock_movement",
+                     *           "id": "01a2bea3-8278-75d9-b314-f47cf0fa45b9",
+                     *           "product_id": "01a2bea3-81fd-793a-ad45-8d5038898f05",
+                     *           "description": "Pan de yuca",
+                     *           "establishment_id": "01a2bea3-82bc-7555-aa48-ed5bfc637b69",
+                     *           "kind": "adjustment",
+                     *           "reason": "expired",
+                     *           "quantity": "-1",
+                     *           "balance_after": "5",
+                     *           "occurred_on": "2026-12-28",
+                     *           "source": {
+                     *             "type": "adjustment",
+                     *             "id": "01a2bea3-8277-7530-af2e-2ac967cb7585",
+                     *             "document_type": null,
+                     *             "number": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:56.533Z",
+                     *           "updated_at": "2026-12-28T21:51:56.533Z"
+                     *         },
+                     *         {
+                     *           "object": "stock_movement",
+                     *           "id": "01a2bea3-823f-7197-86a7-c632ad4cd820",
+                     *           "product_id": "01a2bea3-81fd-793a-ad45-8d5038898f05",
+                     *           "description": "Pan de yuca",
+                     *           "establishment_id": "01a2bea3-82bc-7555-aa48-ed5bfc637b69",
+                     *           "kind": "opening",
+                     *           "reason": null,
+                     *           "quantity": "6",
+                     *           "balance_after": "6",
+                     *           "occurred_on": "2026-12-28",
+                     *           "source": {
+                     *             "type": "adjustment",
+                     *             "id": "01a2bea3-823d-716e-93c6-8627cead1aef",
+                     *             "document_type": null,
+                     *             "number": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:56.471Z",
+                     *           "updated_at": "2026-12-28T21:51:56.471Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["StockMovementList"];
                 };
             };
@@ -23908,6 +26552,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -23920,10 +26574,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateStockAdjustment: {
@@ -23992,6 +26662,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24004,6 +26684,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "establishment_not_found",
+                     *       "title": "This business has no establishment with this code",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#establishment_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24015,6 +26705,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24027,10 +26727,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateStockLevel: {
@@ -24089,6 +26805,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24101,6 +26827,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "establishment_not_found",
+                     *       "title": "This business has no establishment with this code",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#establishment_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24112,6 +26848,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "inventory_not_enabled",
+                     *       "title": "This business doesn't keep its inventory: turn it on in its settings first",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#inventory_not_enabled",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24124,10 +26870,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateStockCount: {
@@ -24195,6 +26957,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24207,6 +26979,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "establishment_not_found",
+                     *       "title": "This business has no establishment with this code",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#establishment_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24218,6 +27000,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24230,10 +27022,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListDocumentCollections: {
@@ -24255,7 +27063,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -24269,6 +27077,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-9163-7d65-b4af-b0ded7ed73f0",
+                     *           "object": "collection",
+                     *           "business_id": "01a2bea3-91ff-710c-98d9-9ca9a693b614",
+                     *           "environment": "sandbox",
+                     *           "document_id": "01a2bea3-914f-7ccf-9328-f0904a6ce460",
+                     *           "status": "recorded",
+                     *           "amount": "1.00",
+                     *           "currency": "USD",
+                     *           "collected_on": "2026-12-28",
+                     *           "method": "cash",
+                     *           "reference": null,
+                     *           "note": null,
+                     *           "recorded_by": {
+                     *             "type": "api_key",
+                     *             "id": "01a2bea3-910b-7e36-ab89-25262e1670b2",
+                     *             "name": "fb_sandbox_ENnE"
+                     *           },
+                     *           "created_at": "2026-12-28T21:52:00.351Z",
+                     *           "updated_at": "2026-12-28T21:52:00.351Z",
+                     *           "voided_at": null,
+                     *           "voided_by": null,
+                     *           "void_reason": null
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["CollectionList"];
                 };
             };
@@ -24280,6 +27121,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24292,6 +27143,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24303,10 +27164,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecRecordCollection: {
@@ -24318,7 +27195,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -24401,6 +27278,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24413,6 +27300,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24424,6 +27321,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24436,10 +27343,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListCollections: {
@@ -24478,6 +27401,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-5f81-797a-b3ec-e192dca35525",
+                     *           "object": "collection",
+                     *           "business_id": "01a2bea3-58d4-71b7-a13d-abc9db829d58",
+                     *           "environment": "live",
+                     *           "document_id": "01a2bea3-5f6a-7247-aace-aaf4b03cd850",
+                     *           "status": "recorded",
+                     *           "amount": "1.00",
+                     *           "currency": "USD",
+                     *           "collected_on": "2026-12-28",
+                     *           "method": "cash",
+                     *           "reference": null,
+                     *           "note": null,
+                     *           "recorded_by": {
+                     *             "type": "person",
+                     *             "id": "77f79b1e-6000-4866-974b-cdd85d18d16b",
+                     *             "name": "Test User"
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:47.583Z",
+                     *           "updated_at": "2026-12-28T21:51:47.583Z",
+                     *           "voided_at": null,
+                     *           "voided_by": null,
+                     *           "void_reason": null
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["BusinessCollectionList"];
                 };
             };
@@ -24489,6 +27445,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24501,10 +27467,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListAppliedWithholdings: {
@@ -24526,7 +27508,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -24540,6 +27522,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "applied_withholding",
+                     *           "document_id": "01a2bea3-9e29-7a28-a576-2f0057000d78",
+                     *           "received_document_id": "01a2bea3-9e6b-71da-b394-e92494e29a63",
+                     *           "number": "001-001-000000001",
+                     *           "issue_date": "2026-12-28",
+                     *           "issuer": {
+                     *             "ruc": "1790012345001",
+                     *             "name": "COMERCIAL RIVERA S.A."
+                     *           },
+                     *           "status": "removed",
+                     *           "renta": "15.42",
+                     *           "iva": "34.70",
+                     *           "total": "50.12",
+                     *           "currency": "USD",
+                     *           "applied_by": {
+                     *             "type": "api_key",
+                     *             "id": null,
+                     *             "name": null
+                     *           },
+                     *           "applied_at": "2026-12-28T21:52:03.711Z",
+                     *           "removed_at": "2026-12-28T21:52:04.022Z",
+                     *           "created_at": "2026-12-28T21:52:03.711Z",
+                     *           "updated_at": "2026-12-28T21:52:04.022Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["AppliedWithholdingList"];
                 };
             };
@@ -24551,6 +27567,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24563,6 +27589,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24574,10 +27610,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecApplyWithholding: {
@@ -24589,7 +27641,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -24651,6 +27703,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24663,6 +27725,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24674,6 +27746,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24686,10 +27768,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecRemoveAppliedWithholding: {
@@ -24698,7 +27796,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
                 /** @description The applied received withholding UUID. */
                 received_document_id: string;
             };
@@ -24723,6 +27821,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24735,6 +27843,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "document_not_found",
+                     *       "title": "There is no document with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24746,10 +27864,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecVoidCollection: {
@@ -24761,7 +27895,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
                 /** @description The collection UUID. */
                 collection_id: string;
             };
@@ -24849,6 +27983,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24861,6 +28005,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "collection_not_found",
+                     *       "title": "This invoice has no collection with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#collection_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24872,6 +28026,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24884,10 +28048,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListReceivedDocuments: {
@@ -24938,6 +28118,193 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-7b17-76de-9b2a-99e867be4960",
+                     *           "object": "received_document",
+                     *           "type": "invoice",
+                     *           "environment": "live",
+                     *           "country": "ec",
+                     *           "currency": "USD",
+                     *           "business_id": "01a2bea3-7a95-7200-abaf-6311fc2c28b8",
+                     *           "access_key": "2812202601249701265100120010016734367907177864011",
+                     *           "number": "001-001-673436790",
+                     *           "issue_date": "2026-12-28",
+                     *           "issuer": {
+                     *             "ruc": "2497012651001",
+                     *             "name": "ANDINA COMERCIAL (2024) S.A.",
+                     *             "trade_name": "Andina",
+                     *             "regime": "general",
+                     *             "special_taxpayer": false
+                     *           },
+                     *           "buyer": {
+                     *             "identification_type": "ruc",
+                     *             "identification": "2497012650001",
+                     *             "name": "ANDINA COMERCIAL S.A.",
+                     *             "address": "Quito",
+                     *             "email": "compras@andina.ec"
+                     *           },
+                     *           "authorization": {
+                     *             "number": "2812202601249701265100120010016734367907177864011",
+                     *             "authorized_at": "2026-12-28T15:00:00.000Z"
+                     *           },
+                     *           "sri_status": "authorized",
+                     *           "verification": "sri",
+                     *           "xml_status": "available",
+                     *           "sources": [
+                     *             "report"
+                     *           ],
+                     *           "subtotal": "249.00",
+                     *           "taxes": [
+                     *             {
+                     *               "type": "iva",
+                     *               "rate": "iva_15",
+                     *               "base": "240.00",
+                     *               "value": "36.00",
+                     *               "additional_discount": null,
+                     *               "refund": null
+                     *             },
+                     *             {
+                     *               "type": "iva",
+                     *               "rate": "iva_0",
+                     *               "base": "9.00",
+                     *               "value": "0.00",
+                     *               "additional_discount": null,
+                     *               "refund": null
+                     *             }
+                     *           ],
+                     *           "total": "285.00",
+                     *           "payments": [
+                     *             {
+                     *               "method": "tarjeta_credito",
+                     *               "amount": "285.00",
+                     *               "term": {
+                     *                 "length": 30,
+                     *                 "unit": "days"
+                     *               }
+                     *             }
+                     *           ],
+                     *           "tax_support": null,
+                     *           "payment_method": null,
+                     *           "description": "Taladro percutor",
+                     *           "document": {
+                     *             "ice": "0.00",
+                     *             "iva": "36.00",
+                     *             "tip": "0.00",
+                     *             "buyer": {
+                     *               "name": "ANDINA COMERCIAL S.A.",
+                     *               "email": "compras@andina.ec",
+                     *               "address": "Quito",
+                     *               "identification": "2497012650001",
+                     *               "identification_type": "ruc"
+                     *             },
+                     *             "lines": [
+                     *               {
+                     *                 "net": "240.00",
+                     *                 "code": "SKU-1",
+                     *                 "unit": null,
+                     *                 "taxes": [
+                     *                   {
+                     *                     "base": "240.00",
+                     *                     "rate": "iva_15",
+                     *                     "type": "iva",
+                     *                     "value": "36.00"
+                     *                   }
+                     *                 ],
+                     *                 "discount": "0.00",
+                     *                 "quantity": "2",
+                     *                 "unit_price": "120",
+                     *                 "description": "Taladro percutor",
+                     *                 "auxiliary_code": null,
+                     *                 "additional_info": [],
+                     *                 "unsubsidized_price": null
+                     *               },
+                     *               {
+                     *                 "net": "9.00",
+                     *                 "code": "SKU-1",
+                     *                 "unit": null,
+                     *                 "taxes": [
+                     *                   {
+                     *                     "base": "9.00",
+                     *                     "rate": "iva_0",
+                     *                     "type": "iva",
+                     *                     "value": "0.00"
+                     *                   }
+                     *                 ],
+                     *                 "discount": "0.00",
+                     *                 "quantity": "2",
+                     *                 "unit_price": "4.5",
+                     *                 "description": "Guantes",
+                     *                 "auxiliary_code": null,
+                     *                 "additional_info": [],
+                     *                 "unsubsidized_price": null
+                     *               }
+                     *             ],
+                     *             "plate": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "240.00",
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva",
+                     *                 "value": "36.00",
+                     *                 "refund": null,
+                     *                 "additional_discount": null
+                     *               },
+                     *               {
+                     *                 "base": "9.00",
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva",
+                     *                 "value": "0.00",
+                     *                 "refund": null,
+                     *                 "additional_discount": null
+                     *               }
+                     *             ],
+                     *             "total": "285.00",
+                     *             "export": null,
+                     *             "irbpnr": "0.00",
+                     *             "subsidy": null,
+                     *             "discount": "0.00",
+                     *             "payments": [
+                     *               {
+                     *                 "term": {
+                     *                   "unit": "days",
+                     *                   "length": 30
+                     *                 },
+                     *                 "amount": "285.00",
+                     *                 "method": "tarjeta_credito"
+                     *               }
+                     *             ],
+                     *             "subtotal": "249.00",
+                     *             "issue_date": "2026-12-28",
+                     *             "negotiable": null,
+                     *             "withheld_iva": null,
+                     *             "withholdings": [],
+                     *             "compensations": [],
+                     *             "reimbursement": null,
+                     *             "fiscal_machine": null,
+                     *             "withheld_renta": null,
+                     *             "additional_info": [
+                     *               {
+                     *                 "name": "Orden de compra",
+                     *                 "value": "OC-1041"
+                     *               }
+                     *             ],
+                     *             "third_party_charges": [],
+                     *             "delivery_note_number": null,
+                     *             "substitute_delivery_note": null
+                     *           },
+                     *           "withholding": null,
+                     *           "created_at": "2026-12-28T21:51:54.429Z",
+                     *           "updated_at": "2026-12-28T21:51:54.596Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["ReceivedDocumentList"];
                 };
             };
@@ -24949,6 +28316,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24961,6 +28338,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -24972,10 +28359,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetReceivedDocument: {
@@ -24984,7 +28387,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -25186,6 +28589,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25198,6 +28611,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "received_document_not_found",
+                     *       "title": "There is no received document with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#received_document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25209,6 +28632,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25220,10 +28653,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateReceivedDocument: {
@@ -25232,7 +28681,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -25405,6 +28854,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25417,6 +28876,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "received_document_not_found",
+                     *       "title": "There is no received document with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#received_document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25428,6 +28897,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25440,10 +28919,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDownloadReceivedDocumentXml: {
@@ -25452,7 +28947,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -25477,6 +28972,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25489,6 +28994,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "file_not_found",
+                     *       "title": "This file is no longer in storage.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#file_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25500,6 +29015,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25511,10 +29036,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDownloadReceivedDocumentPdf: {
@@ -25523,7 +29064,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -25548,6 +29089,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25560,6 +29111,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "file_not_found",
+                     *       "title": "This file is no longer in storage.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#file_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25571,6 +29132,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25582,10 +29153,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
             /** @description The PDF renderer is temporarily unavailable */
             503: {
                 headers: {
@@ -25594,6 +29181,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "authority_unavailable",
+                     *       "code": "site_pdf_unavailable",
+                     *       "title": "The PDF can't be drawn right now. Retry in a few minutes.",
+                     *       "status": 503,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#site_pdf_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25601,10 +29198,13 @@ export interface operations {
     };
     ecGetAts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Set `monthly` for one month, including June or December. Omit it for the default (a semester for RIMPE, one month otherwise). Use the same frequency for the preview and ZIP. */
+                frequency?: components["parameters"]["Frequency"];
+            };
             header?: never;
             path: {
-                /** @description The month, `yyyy-mm`. A RIMPE business files by semester: name it by its last month, `yyyy-06` or `yyyy-12`. */
+                /** @description The reporting month, `yyyy-mm`. For a semester use its last month, `yyyy-06` or `yyyy-12`. */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -25707,6 +29307,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25719,18 +29329,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDownloadAts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Set `monthly` for one month, including June or December. Omit it for the default (a semester for RIMPE, one month otherwise). Use the same frequency for the preview and ZIP. */
+                frequency?: components["parameters"]["Frequency"];
+            };
             header?: never;
             path: {
-                /** @description The month, `yyyy-mm`. A RIMPE business files by semester: name it by its last month, `yyyy-06` or `yyyy-12`. */
+                /** @description The reporting month, `yyyy-mm`. For a semester use its last month, `yyyy-06` or `yyyy-12`. */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -25756,6 +29385,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25768,10 +29407,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetSriInvoice: {
@@ -25853,6 +29508,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25865,6 +29530,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "sri_invoice_not_found",
+                     *       "title": "The SRI has no document with this key.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sri_invoice_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25876,6 +29551,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "received_document_xml_unavailable",
+                     *       "title": "This received document has no XML: it never arrived, or only its supplier can provide it.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#received_document_xml_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25887,10 +29572,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
             /** @description The SRI cannot be queried, or didn't deliver it */
             503: {
                 headers: {
@@ -25899,6 +29600,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "authority_unavailable",
+                     *       "code": "sri_unreachable",
+                     *       "title": "The SRI can't be asked right now.",
+                     *       "status": 503,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sri_unreachable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25921,6 +29632,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "sri_status",
+                     *       "environment": "live",
+                     *       "status": "ok",
+                     *       "waiting_reception": 3,
+                     *       "waiting_decision": 0,
+                     *       "oldest_waiting_since": "2026-12-28T21:51:47.948Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SriStatus"];
                 };
             };
@@ -25932,6 +29653,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -25944,10 +29675,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecSuggestWithholdings: {
@@ -26083,6 +29830,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26095,6 +29852,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "received_document_not_found",
+                     *       "title": "There is no received document with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#received_document_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26106,6 +29873,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "received_document_xml_unavailable",
+                     *       "title": "This received document has no XML: it never arrived, or only its supplier can provide it.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#received_document_xml_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26118,10 +29895,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
             /** @description The SRI cannot be queried and there is no cached answer about the supplier */
             503: {
                 headers: {
@@ -26130,6 +29923,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "authority_unavailable",
+                     *       "code": "registry_unavailable",
+                     *       "title": "The SRI registry can't be queried right now",
+                     *       "status": 503,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#registry_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26152,7 +29955,7 @@ export interface operations {
                 /**
                  * @description The table:
                  *
-                 *     - `document_types`: the six document types, by the `object` the API names them (tabla 3).
+                 *     - `document_types`: the six document types, by the `type` the API names them (tabla 3).
                  *     - `identification_types`: how a buyer or supplier is identified (tabla 6).
                  *     - `taxes`: the taxes a line carries: IVA, ICE and IRBPNR (tabla 16).
                  *     - `iva_rates`: the IVA rates, with their percent and whether a new document may charge them (tabla 17).
@@ -26216,6 +30019,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26228,10 +30041,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getMe: {
@@ -26251,6 +30080,98 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "me",
+                     *       "environment": "live",
+                     *       "organization": {
+                     *         "id": "02813f8f-dca8-4c10-8fc8-76fcfc60b15d",
+                     *         "name": "Test"
+                     *       },
+                     *       "credential": {
+                     *         "type": "api_key",
+                     *         "id": "01a2bea3-5645-7892-842e-7be567e5fbfd",
+                     *         "permission": "full",
+                     *         "emission_point_id": null
+                     *       },
+                     *       "business": {
+                     *         "id": "01a2bea3-5624-76a0-b4d0-719410b0c2af",
+                     *         "object": "business",
+                     *         "kind": "live",
+                     *         "country": "ec",
+                     *         "ruc": "2292008095001",
+                     *         "legal_name": "ANDINA COMERCIAL S.A.",
+                     *         "trade_name": "Andina",
+                     *         "head_office_address": "Av. Amazonas N34-120, Quito",
+                     *         "head_office_phone": null,
+                     *         "head_office_email": null,
+                     *         "reply_to_email": null,
+                     *         "footer_legend": null,
+                     *         "keeps_accounting": true,
+                     *         "regime": "general",
+                     *         "special_taxpayer_resolution": null,
+                     *         "withholding_agent_resolution": null,
+                     *         "large_taxpayer_resolution": null,
+                     *         "registry_status": "verified",
+                     *         "registry_issue": null,
+                     *         "stock_policy": null,
+                     *         "point_of_sale": true,
+                     *         "certificate": {
+                     *           "holder": null,
+                     *           "holder_identification": null,
+                     *           "holder_identification_type": null,
+                     *           "kind": null,
+                     *           "issuer_name": null,
+                     *           "subject": "CN=ANDINA COMERCIAL S.A.",
+                     *           "issuer": "CN=ANDINA COMERCIAL S.A.",
+                     *           "serial_number": "595611431d8a1fdf67e6b9c63858ba9c",
+                     *           "valid_from": "2026-12-28T21:51:45.000Z",
+                     *           "valid_until": "2027-12-28T21:51:45.000Z"
+                     *         },
+                     *         "issuing": {
+                     *           "ready": false,
+                     *           "missing": [
+                     *             {
+                     *               "code": "plan_required",
+                     *               "message": "This business has no plan yet"
+                     *             },
+                     *             {
+                     *               "code": "emission_point_required",
+                     *               "message": "Open an emission point with active numbering in 'live', at an establishment the SRI lists as open"
+                     *             }
+                     *           ],
+                     *           "allowed": false,
+                     *           "lock": {
+                     *             "canceled": false,
+                     *             "trial_ended": false,
+                     *             "code": "plan_required",
+                     *             "message": "This business has no plan yet"
+                     *           }
+                     *         },
+                     *         "portal_url": "https://portal.fiscalbase.io/01a2bea3-5624-76a0-b4d0-719410b0c2af",
+                     *         "logo": null,
+                     *         "created_at": "2026-12-28T21:51:45.160Z",
+                     *         "updated_at": "2026-12-28T21:51:45.160Z"
+                     *       },
+                     *       "usage": {
+                     *         "object": "usage",
+                     *         "business_id": "01a2bea3-5624-76a0-b4d0-719410b0c2af",
+                     *         "country": "ec",
+                     *         "plan": null,
+                     *         "period": {
+                     *           "start": "2026-12-01",
+                     *           "end": "2026-12-31",
+                     *           "timezone": "America/Guayaquil"
+                     *         },
+                     *         "documents": 0,
+                     *         "quota": null,
+                     *         "establishments": {
+                     *           "used": 0,
+                     *           "limit": null
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Me"];
                 };
             };
@@ -26262,12 +30183,330 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
             422: components["responses"]["HeaderNotValid"];
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSandbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required. Prevents duplicate side effects on retries: a repeat with the same key and request returns the first response; reusing the key with a different request answers `409 idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "dev@tuempresa.ec",
+                 *       "name": "Ana Torres",
+                 *       "agent": {
+                 *         "client": "claude-code"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateSandbox"];
+            };
+        };
+        responses: {
+            /** @description Provisioned Sandbox with a one-time `fb_sandbox_…` key (or `null` on idempotent replay) */
+            201: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    /** @description Where the Sandbox is identified: `/v1/sandboxes/{id}`. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "sandbox",
+                     *       "id": "01a21860-90a1-7c31-93aa-5696fbe88fa9",
+                     *       "status": "pending_claim",
+                     *       "environment": "sandbox",
+                     *       "api_base_url": "https://api-sandbox.fiscalbase.io",
+                     *       "console_url": "https://sandbox.fiscalbase.io",
+                     *       "business": {
+                     *         "id": "01a21860-90a2-7c31-93aa-5696fbe88fa9",
+                     *         "ruc": "1799999990001",
+                     *         "legal_name": "NEGOCIO DE PRUEBA S.A.S.",
+                     *         "establishment": "001",
+                     *         "emission_point": "001"
+                     *       },
+                     *       "api_key": "fb_sandbox_exampleOneTimeSandboxKey000000000000000000000000",
+                     *       "api_key_prefix": "fb_sandbox_exam",
+                     *       "expires_at": "2026-12-03T15:01:51.063Z",
+                     *       "claim_code_sent": true,
+                     *       "claim_code_expires_at": "2026-11-26T15:31:51.063Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Sandbox"];
+                };
+            };
+            400: components["responses"]["BodyNotJson"];
+            /** @description Called on the live API host instead of Sandbox (`sandbox_only`) */
+            403: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "forbidden",
+                     *       "code": "sandbox_only",
+                     *       "title": "This operation is only available on the Sandbox API host ()",
+                     *       "status": 403,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sandbox_only",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Email already belongs to a Sandbox account (`sandbox_account_exists`) or has a Sandbox waiting to be claimed (`sandbox_pending_claim`); `idempotency_key_reused`, the `Idempotency-Key` used with another request, or `idempotency_key_in_progress`, one with it still running */
+            409: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "sandbox_account_exists",
+                     *       "title": "This email already has a Sandbox account: sign in at sandbox.fiscalbase.io to create an API key",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sandbox_account_exists",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["BodyTooLarge"];
+            /** @description The request is not valid, or the email domain is not allowed (`sandbox_email_not_allowed`) */
+            422: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many provisioning requests (`too_many_requests`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "rate_limited",
+                     *       "code": "too_many_requests",
+                     *       "title": "Too many requests",
+                     *       "status": 429,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#too_many_requests",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    claimSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Sandbox id returned by `POST /v1/sandboxes`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "482913"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ClaimSandbox"];
+            };
+        };
+        responses: {
+            /** @description Claimed Sandbox confirmation */
+            200: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "sandbox_claim",
+                     *       "id": "01a21860-90a1-7c31-93aa-5696fbe88fa9",
+                     *       "status": "claimed",
+                     *       "claimed_at": "2026-11-26T15:05:12.000Z",
+                     *       "console_url": "https://sandbox.fiscalbase.io",
+                     *       "production_sign_up_url": "https://app.fiscalbase.io/sign-up"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SandboxClaim"];
+                };
+            };
+            400: components["responses"]["BodyNotJson"];
+            /** @description Called on the live API host instead of Sandbox (`sandbox_only`) */
+            403: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "forbidden",
+                     *       "code": "sandbox_only",
+                     *       "title": "This operation is only available on the Sandbox API host ()",
+                     *       "status": 403,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sandbox_only",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no Sandbox with this id (`sandbox_not_found`) */
+            404: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "sandbox_not_found",
+                     *       "title": "There is no Sandbox with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sandbox_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sandbox already claimed (`sandbox_already_claimed`), expired (`sandbox_expired`), or claim code expired or locked (`sandbox_claim_code_expired`, `sandbox_claim_code_locked`) */
+            409: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "sandbox_already_claimed",
+                     *       "title": "This Sandbox account has already been claimed",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sandbox_already_claimed",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["BodyTooLarge"];
+            /** @description The code format is invalid or does not match (`sandbox_claim_code_invalid`) */
+            422: {
+                headers: {
+                    RateLimit: components["headers"]["RateLimit"];
+                    "RateLimit-Policy": components["headers"]["RateLimit-Policy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many claim attempts (`too_many_requests`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "rate_limited",
+                     *       "code": "too_many_requests",
+                     *       "title": "Too many requests",
+                     *       "status": 429,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#too_many_requests",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
         };
     };
     listWebhookDeliveries: {
@@ -26295,7 +30534,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -26309,6 +30548,186 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-6b94-7242-bdef-0ce10a1f2a87",
+                     *           "object": "webhook_delivery",
+                     *           "endpoint_id": "01a2bea3-6c25-7209-9d6f-b9730a4c0717",
+                     *           "event": {
+                     *             "id": "01a2bea3-6b90-734c-ab7d-bca26491ce97",
+                     *             "type": "invoice.annulled",
+                     *             "data": {
+                     *               "id": "01a2bea3-6b3e-72ef-bf1b-941ce2d6f3e4",
+                     *               "ice": "0.00",
+                     *               "iva": "36.00",
+                     *               "tip": "0.00",
+                     *               "type": "invoice",
+                     *               "buyer": {
+                     *                 "name": "FERRETERÍA EL SOL S.A.",
+                     *                 "email": "compras@elsol.ec",
+                     *                 "address": "Av. 10 de Agosto N21-44, Quito",
+                     *                 "identification": "1790012345001",
+                     *                 "identification_type": "ruc"
+                     *               },
+                     *               "lines": [
+                     *                 {
+                     *                   "net": "240.00",
+                     *                   "code": "SKU-1",
+                     *                   "unit": null,
+                     *                   "taxes": [
+                     *                     {
+                     *                       "base": "240.00",
+                     *                       "rate": "iva_15",
+                     *                       "type": "iva",
+                     *                       "value": "36.00"
+                     *                     }
+                     *                   ],
+                     *                   "discount": "0.00",
+                     *                   "quantity": "2",
+                     *                   "unit_price": "120",
+                     *                   "description": "Taladro percutor",
+                     *                   "auxiliary_code": null,
+                     *                   "additional_info": [],
+                     *                   "unsubsidized_price": null
+                     *                 },
+                     *                 {
+                     *                   "net": "9.00",
+                     *                   "code": "SKU-1",
+                     *                   "unit": null,
+                     *                   "taxes": [
+                     *                     {
+                     *                       "base": "9.00",
+                     *                       "rate": "iva_0",
+                     *                       "type": "iva",
+                     *                       "value": "0.00"
+                     *                     }
+                     *                   ],
+                     *                   "discount": "0.00",
+                     *                   "quantity": "2",
+                     *                   "unit_price": "4.5",
+                     *                   "description": "Guantes",
+                     *                   "auxiliary_code": null,
+                     *                   "additional_info": [],
+                     *                   "unsubsidized_price": null
+                     *                 }
+                     *               ],
+                     *               "plate": null,
+                     *               "taxes": [
+                     *                 {
+                     *                   "base": "240.00",
+                     *                   "rate": "iva_15",
+                     *                   "type": "iva",
+                     *                   "value": "36.00",
+                     *                   "refund": null,
+                     *                   "additional_discount": null
+                     *                 },
+                     *                 {
+                     *                   "base": "9.00",
+                     *                   "rate": "iva_0",
+                     *                   "type": "iva",
+                     *                   "value": "0.00",
+                     *                   "refund": null,
+                     *                   "additional_discount": null
+                     *                 }
+                     *               ],
+                     *               "total": "285.00",
+                     *               "emails": [],
+                     *               "export": null,
+                     *               "irbpnr": "0.00",
+                     *               "number": "001-001-000000001",
+                     *               "object": "document",
+                     *               "status": "annulled",
+                     *               "channel": "api",
+                     *               "country": "ec",
+                     *               "listing": null,
+                     *               "subsidy": null,
+                     *               "currency": "USD",
+                     *               "discount": "0.00",
+                     *               "metadata": {},
+                     *               "payments": [
+                     *                 {
+                     *                   "term": {
+                     *                     "unit": "days",
+                     *                     "length": 30
+                     *                   },
+                     *                   "amount": "285.00",
+                     *                   "method": "tarjeta_credito"
+                     *                 }
+                     *               ],
+                     *               "quote_id": null,
+                     *               "subtotal": "249.00",
+                     *               "import_id": null,
+                     *               "issued_at": "2026-12-28T21:51:50.584Z",
+                     *               "access_key": "2812202601179214673900110010010000000019979625110",
+                     *               "created_at": "2026-12-28T21:51:50.584Z",
+                     *               "issue_date": "2026-12-28",
+                     *               "negotiable": null,
+                     *               "receivable": {
+                     *                 "state": "void",
+                     *                 "amount": "285.00",
+                     *                 "object": "receivable",
+                     *                 "balance": "285.00",
+                     *                 "credited": "0.00",
+                     *                 "currency": "USD",
+                     *                 "withheld": "0.00",
+                     *                 "closed_on": "2026-12-28",
+                     *                 "collected": "0.00",
+                     *                 "installments": [
+                     *                   {
+                     *                     "amount": "285.00",
+                     *                     "balance": "285.00",
+                     *                     "due_date": "2027-01-27"
+                     *                   }
+                     *                 ],
+                     *                 "overdue_days": 0,
+                     *                 "collect_later": false,
+                     *                 "next_due_date": null
+                     *               },
+                     *               "updated_at": "2026-12-28T21:51:50.905Z",
+                     *               "business_id": "01a2bea3-6bf2-73ef-9817-d4dbdee3f370",
+                     *               "environment": "sandbox",
+                     *               "portal_views": 0,
+                     *               "sri_messages": [],
+                     *               "verification": null,
+                     *               "withheld_iva": null,
+                     *               "withholdings": [],
+                     *               "authorization": null,
+                     *               "compensations": [],
+                     *               "reimbursement": null,
+                     *               "credit_balance": "285.00",
+                     *               "fiscal_machine": null,
+                     *               "withheld_renta": null,
+                     *               "additional_info": [
+                     *                 {
+                     *                   "name": "Orden de compra",
+                     *                   "value": "OC-1041"
+                     *                 }
+                     *               ],
+                     *               "delivery_status": null,
+                     *               "status_transitions": {
+                     *                 "pending": "2026-12-28T21:51:50.846Z",
+                     *                 "annulled": "2026-12-28T21:51:50.905Z"
+                     *               },
+                     *               "third_party_charges": [],
+                     *               "delivery_note_number": null,
+                     *               "portal_last_viewed_at": null,
+                     *               "substitute_delivery_note": null
+                     *             },
+                     *             "created_at": "2026-12-28T21:51:50.647Z"
+                     *           },
+                     *           "status": "pending",
+                     *           "attempts": [],
+                     *           "created_at": "2026-12-28T21:51:50.647Z",
+                     *           "updated_at": "2026-12-28T21:51:50.647Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDeliveryList"];
                 };
             };
@@ -26320,6 +30739,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26332,6 +30761,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_endpoint_not_found",
+                     *       "title": "There is no webhook endpoint with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_endpoint_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26343,10 +30782,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getWebhookDelivery: {
@@ -26355,7 +30810,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
                 /** @description The webhook delivery UUID. */
                 delivery_id: components["parameters"]["DeliveryId"];
             };
@@ -26404,6 +30859,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26416,6 +30881,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_delivery_not_found",
+                     *       "title": "There is no delivery with this id on this endpoint",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_delivery_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26427,10 +30902,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     resendWebhookDelivery: {
@@ -26442,7 +30933,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
                 /** @description The webhook delivery UUID. */
                 delivery_id: components["parameters"]["DeliveryId"];
             };
@@ -26493,6 +30984,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26505,6 +31006,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_delivery_not_found",
+                     *       "title": "There is no delivery with this id on this endpoint",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_delivery_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26517,10 +31028,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     listWebhookEndpoints: {
@@ -26553,6 +31080,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-5bf3-7661-b63d-ed0eb4f47686",
+                     *           "object": "webhook_endpoint",
+                     *           "environment": "live",
+                     *           "business_id": "01a2bea3-58d4-71b7-a13d-abc9db829d58",
+                     *           "url": "https://example.com/events",
+                     *           "events": [
+                     *             "*"
+                     *           ],
+                     *           "disabled": false,
+                     *           "secret_hint": "whsec_…Nbg=",
+                     *           "previous_secret_expires_at": null,
+                     *           "failing_since": null,
+                     *           "replay": null,
+                     *           "created_at": "2026-12-28T21:51:46.419Z",
+                     *           "updated_at": "2026-12-28T21:51:46.419Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpointList"];
                 };
             };
@@ -26564,6 +31117,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26576,10 +31139,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     createWebhookEndpoint: {
@@ -26648,6 +31227,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26662,10 +31251,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getWebhookEndpoint: {
@@ -26674,7 +31279,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -26718,6 +31323,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26730,6 +31345,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_endpoint_not_found",
+                     *       "title": "There is no webhook endpoint with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_endpoint_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26741,10 +31366,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     deleteWebhookEndpoint: {
@@ -26753,7 +31394,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -26776,6 +31417,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26788,6 +31439,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_endpoint_not_found",
+                     *       "title": "There is no webhook endpoint with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_endpoint_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26799,10 +31460,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     updateWebhookEndpoint: {
@@ -26811,7 +31488,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -26870,6 +31547,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26882,6 +31569,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_endpoint_not_found",
+                     *       "title": "There is no webhook endpoint with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_endpoint_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26894,10 +31591,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     rotateWebhookSecret: {
@@ -26909,7 +31622,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -26964,6 +31677,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26976,6 +31699,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_endpoint_not_found",
+                     *       "title": "There is no webhook endpoint with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_endpoint_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -26989,10 +31722,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     replayWebhookEndpoint: {
@@ -27004,7 +31753,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -27027,6 +31776,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "01a21860-8309-7072-a107-e9b116b126a9",
+                     *       "object": "webhook_replay",
+                     *       "status": "running",
+                     *       "since": "2026-11-26",
+                     *       "types": null,
+                     *       "event_count": 1,
+                     *       "queued": 0,
+                     *       "created_at": "2026-11-26T15:01:47.912Z",
+                     *       "finished_at": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookReplay"];
                 };
             };
@@ -27039,6 +31801,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27051,6 +31823,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "webhook_endpoint_not_found",
+                     *       "title": "There is no webhook endpoint with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#webhook_endpoint_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27062,6 +31844,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27074,10 +31866,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     streamEvents: {
@@ -27116,6 +31924,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27128,6 +31946,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27137,9 +31970,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "rate_limited",
+                     *       "code": "event_streams_exhausted",
+                     *       "title": "Your API key already holds  open event streams; close one first",
+                     *       "status": 429,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#event_streams_exhausted",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            500: components["responses"]["InternalError"];
         };
     };
     getEvent: {
@@ -27148,7 +31992,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -27365,6 +32209,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27377,6 +32231,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "event_not_found",
+                     *       "title": "No event of your business in this environment has this id; events are kept  days",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#event_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27388,10 +32252,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getUsage: {
@@ -27411,6 +32291,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "usage",
+                     *       "business_id": "01a2bea3-5c3e-7462-8557-722a37762021",
+                     *       "country": "ec",
+                     *       "plan": {
+                     *         "id": "a-medida",
+                     *         "name": "A medida"
+                     *       },
+                     *       "period": {
+                     *         "start": "2026-12-01",
+                     *         "end": "2026-12-31",
+                     *         "timezone": "America/Guayaquil"
+                     *       },
+                     *       "documents": 0,
+                     *       "quota": {
+                     *         "included": 0,
+                     *         "used": 0,
+                     *         "remaining": 0,
+                     *         "reached": true,
+                     *         "resets_on": "2027-01-01",
+                     *         "bigger_plan": null
+                     *       },
+                     *       "establishments": {
+                     *         "used": 1,
+                     *         "limit": null
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Usage"];
                 };
             };
@@ -27422,12 +32331,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             403: components["responses"]["KeyNotPermitted"];
             422: components["responses"]["HeaderNotValid"];
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListSeries: {
@@ -27470,6 +32390,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-588f-7192-baf4-980cf3bc1893",
+                     *           "object": "series",
+                     *           "business_id": "01a2bea3-5888-7e95-84ab-a56d6df5d178",
+                     *           "environment": "sandbox",
+                     *           "type": "withholding",
+                     *           "emission_point_id": "01a2bea3-588d-721b-9dba-fff12002b291",
+                     *           "establishment_id": "01a2bea3-588b-7a0e-b56e-11bf0bbb3402",
+                     *           "establishment": "001",
+                     *           "emission_point": "001",
+                     *           "establishment_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
+                     *           "establishment_name": "ESTUDIO ROBLES",
+                     *           "emission_point_name": null,
+                     *           "issued_by": "fiscalbase",
+                     *           "active": true,
+                     *           "next_number": 1,
+                     *           "last_number_seen": null,
+                     *           "last_seen_on": null,
+                     *           "gaps": {
+                     *             "count": 0,
+                     *             "oldest_missing": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:45.797Z",
+                     *           "updated_at": "2026-12-28T21:51:45.797Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-588f-7183-bd23-7bd839c7957a",
+                     *           "object": "series",
+                     *           "business_id": "01a2bea3-5888-7e95-84ab-a56d6df5d178",
+                     *           "environment": "sandbox",
+                     *           "type": "delivery_note",
+                     *           "emission_point_id": "01a2bea3-588d-721b-9dba-fff12002b291",
+                     *           "establishment_id": "01a2bea3-588b-7a0e-b56e-11bf0bbb3402",
+                     *           "establishment": "001",
+                     *           "emission_point": "001",
+                     *           "establishment_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
+                     *           "establishment_name": "ESTUDIO ROBLES",
+                     *           "emission_point_name": null,
+                     *           "issued_by": "fiscalbase",
+                     *           "active": true,
+                     *           "next_number": 1,
+                     *           "last_number_seen": null,
+                     *           "last_seen_on": null,
+                     *           "gaps": {
+                     *             "count": 0,
+                     *             "oldest_missing": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:45.797Z",
+                     *           "updated_at": "2026-12-28T21:51:45.797Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-588f-7170-b3e7-a36a1772f064",
+                     *           "object": "series",
+                     *           "business_id": "01a2bea3-5888-7e95-84ab-a56d6df5d178",
+                     *           "environment": "sandbox",
+                     *           "type": "debit_note",
+                     *           "emission_point_id": "01a2bea3-588d-721b-9dba-fff12002b291",
+                     *           "establishment_id": "01a2bea3-588b-7a0e-b56e-11bf0bbb3402",
+                     *           "establishment": "001",
+                     *           "emission_point": "001",
+                     *           "establishment_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
+                     *           "establishment_name": "ESTUDIO ROBLES",
+                     *           "emission_point_name": null,
+                     *           "issued_by": "fiscalbase",
+                     *           "active": true,
+                     *           "next_number": 1,
+                     *           "last_number_seen": null,
+                     *           "last_seen_on": null,
+                     *           "gaps": {
+                     *             "count": 0,
+                     *             "oldest_missing": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:45.797Z",
+                     *           "updated_at": "2026-12-28T21:51:45.797Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-588f-715d-a9d1-86f318a3dcb8",
+                     *           "object": "series",
+                     *           "business_id": "01a2bea3-5888-7e95-84ab-a56d6df5d178",
+                     *           "environment": "sandbox",
+                     *           "type": "credit_note",
+                     *           "emission_point_id": "01a2bea3-588d-721b-9dba-fff12002b291",
+                     *           "establishment_id": "01a2bea3-588b-7a0e-b56e-11bf0bbb3402",
+                     *           "establishment": "001",
+                     *           "emission_point": "001",
+                     *           "establishment_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
+                     *           "establishment_name": "ESTUDIO ROBLES",
+                     *           "emission_point_name": null,
+                     *           "issued_by": "fiscalbase",
+                     *           "active": true,
+                     *           "next_number": 1,
+                     *           "last_number_seen": null,
+                     *           "last_seen_on": null,
+                     *           "gaps": {
+                     *             "count": 0,
+                     *             "oldest_missing": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:45.797Z",
+                     *           "updated_at": "2026-12-28T21:51:45.797Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-588f-7134-a7b7-6aba7d4ca5ad",
+                     *           "object": "series",
+                     *           "business_id": "01a2bea3-5888-7e95-84ab-a56d6df5d178",
+                     *           "environment": "sandbox",
+                     *           "type": "purchase_settlement",
+                     *           "emission_point_id": "01a2bea3-588d-721b-9dba-fff12002b291",
+                     *           "establishment_id": "01a2bea3-588b-7a0e-b56e-11bf0bbb3402",
+                     *           "establishment": "001",
+                     *           "emission_point": "001",
+                     *           "establishment_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
+                     *           "establishment_name": "ESTUDIO ROBLES",
+                     *           "emission_point_name": null,
+                     *           "issued_by": "fiscalbase",
+                     *           "active": true,
+                     *           "next_number": 1,
+                     *           "last_number_seen": null,
+                     *           "last_seen_on": null,
+                     *           "gaps": {
+                     *             "count": 0,
+                     *             "oldest_missing": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:45.797Z",
+                     *           "updated_at": "2026-12-28T21:51:45.797Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-588e-7f46-b81f-12973aa8ae26",
+                     *           "object": "series",
+                     *           "business_id": "01a2bea3-5888-7e95-84ab-a56d6df5d178",
+                     *           "environment": "sandbox",
+                     *           "type": "invoice",
+                     *           "emission_point_id": "01a2bea3-588d-721b-9dba-fff12002b291",
+                     *           "establishment_id": "01a2bea3-588b-7a0e-b56e-11bf0bbb3402",
+                     *           "establishment": "001",
+                     *           "emission_point": "001",
+                     *           "establishment_address": "PICHINCHA / QUITO / IÑAQUITO / AV. NN.UU. E7-12",
+                     *           "establishment_name": "ESTUDIO ROBLES",
+                     *           "emission_point_name": null,
+                     *           "issued_by": "fiscalbase",
+                     *           "active": true,
+                     *           "next_number": 1,
+                     *           "last_number_seen": null,
+                     *           "last_seen_on": null,
+                     *           "gaps": {
+                     *             "count": 0,
+                     *             "oldest_missing": null
+                     *           },
+                     *           "created_at": "2026-12-28T21:51:45.797Z",
+                     *           "updated_at": "2026-12-28T21:51:45.797Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["SeriesList"];
                 };
             };
@@ -27481,6 +32560,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27493,10 +32582,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateSeries: {
@@ -27572,6 +32677,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27583,6 +32698,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "establishment_limit_reached",
+                     *       "title": "The business issues at the undefined establishments this plan allows",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#establishment_limit_reached",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27595,6 +32720,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_exists",
+                     *       "title": "This business already numbers that document type at this establishment and emission point.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_exists",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27607,10 +32742,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
             /** @description The SRI taxpayer registry is unavailable (`registry_unavailable`) */
             503: {
                 headers: {
@@ -27619,6 +32770,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "authority_unavailable",
+                     *       "code": "registry_unavailable",
+                     *       "title": "The SRI registry can't be queried right now",
+                     *       "status": 503,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#registry_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27630,7 +32791,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -27682,6 +32843,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27694,6 +32865,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "series_not_found",
+                     *       "title": "There is no numbering with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27705,10 +32886,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateSeries: {
@@ -27717,7 +32914,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -27783,6 +32980,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27794,6 +33001,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "establishment_limit_reached",
+                     *       "title": "The business issues at the undefined establishments this plan allows",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#establishment_limit_reached",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27806,6 +33023,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "series_not_found",
+                     *       "title": "There is no numbering with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27817,6 +33044,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "series_not_fiscalbase",
+                     *       "title": "Another system issues on this series, so it takes neither 'active' nor 'next_number'. To continue its numbering in Fiscalbase, take it over with its `continue`.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_fiscalbase",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27829,10 +33066,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
             /** @description The SRI taxpayer registry is unavailable (`registry_unavailable`) */
             503: {
                 headers: {
@@ -27841,6 +33094,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "authority_unavailable",
+                     *       "code": "registry_unavailable",
+                     *       "title": "The SRI registry can't be queried right now",
+                     *       "status": 503,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#registry_unavailable",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27865,7 +33128,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -27879,6 +33142,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": null,
+                     *           "object": "series_gap",
+                     *           "series_id": "01a2bea3-a0c0-71d9-954c-ea67e78a0a84",
+                     *           "from": 21,
+                     *           "to": 32,
+                     *           "status": "open",
+                     *           "settled_by": null,
+                     *           "settled_at": null,
+                     *           "created_at": null,
+                     *           "updated_at": null
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["SeriesGapList"];
                 };
             };
@@ -27890,6 +33174,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27902,6 +33196,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "series_not_found",
+                     *       "title": "There is no numbering with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#series_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27913,10 +33217,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListEmissionPoints: {
@@ -27953,6 +33273,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-6aa6-7ed7-994c-a19fabfe8698",
+                     *           "object": "emission_point",
+                     *           "business_id": "01a2bea3-6b8c-7364-862e-9685f294f738",
+                     *           "environment": "sandbox",
+                     *           "establishment_id": "01a2bea3-6aa2-7811-97c5-0baf48381ac3",
+                     *           "establishment": "002",
+                     *           "establishment_name": null,
+                     *           "establishment_address": null,
+                     *           "code": "002",
+                     *           "name": null,
+                     *           "active": false,
+                     *           "created_at": "2026-12-28T21:51:50.438Z",
+                     *           "updated_at": "2026-12-28T21:51:50.744Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": "eyJkaXJlY3Rpb24iOiJuZXh0IiwicmFuayI6IjAxYTJiZWEzLTZiOGMtNzM2NC04NjJlLTk2ODVmMjk0ZjczOCIsInRpZSI6WyIwMDIiLCIwMDIiXX0",
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["EmissionPointList"];
                 };
             };
@@ -27964,6 +33308,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -27976,10 +33330,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetEmissionPoint: {
@@ -27988,7 +33358,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -28182,6 +33552,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28194,6 +33574,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "emission_point_not_found",
+                     *       "title": "This business has no emission point with this id in this environment",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#emission_point_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28205,10 +33595,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListEstablishments: {
@@ -28243,6 +33649,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-58bd-76c0-ad86-884ea37188cf",
+                     *           "object": "establishment",
+                     *           "business_id": "01a2bea3-58bd-76bf-a33d-b1d3e1feb35e",
+                     *           "code": "001",
+                     *           "tourism_iva_enabled": false,
+                     *           "registry_closed": false,
+                     *           "name": null,
+                     *           "address": "Av. Amazonas N34-120, Quito",
+                     *           "trade_name": null,
+                     *           "effective_trade_name": "Andina",
+                     *           "logo": null,
+                     *           "effective_logo": null,
+                     *           "created_at": "2026-12-28T21:51:45.608Z",
+                     *           "updated_at": "2026-12-28T21:51:45.608Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["EstablishmentList"];
                 };
             };
@@ -28254,6 +33685,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28266,10 +33707,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetEstablishment: {
@@ -28278,7 +33735,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -28306,7 +33763,7 @@ export interface operations {
                      *       "effective_trade_name": "Andina",
                      *       "logo": null,
                      *       "effective_logo": {
-                     *         "url": "https://api-sandbox.fiscalbase.test/assets/logos/01a22e27-9575-7385-b260-8111739af1c6?v=52c5d2348c1f9837d997b6a522a96171a1505ea2e45988c5531f908b52d420bc",
+                     *         "url": "https://api-sandbox.fiscalbase.io/assets/logos/01a22e27-9575-7385-b260-8111739af1c6?v=52c5d2348c1f9837d997b6a522a96171a1505ea2e45988c5531f908b52d420bc",
                      *         "content_type": "image/png",
                      *         "size": 3884
                      *       },
@@ -28325,6 +33782,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28337,6 +33804,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "establishment_not_found",
+                     *       "title": "This business has no establishment with this code",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#establishment_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28348,10 +33825,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListImports: {
@@ -28386,6 +33879,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-70aa-758c-a4b1-6bc81ec52e2e",
+                     *           "object": "import",
+                     *           "country": "ec",
+                     *           "environment": "test",
+                     *           "business_id": "01a2bea3-7143-7001-99d8-c3d810092299",
+                     *           "status": "completed",
+                     *           "status_transitions": {
+                     *             "queued": "2026-12-28T21:51:52.319Z",
+                     *             "completed": "2026-12-28T21:51:52.596Z",
+                     *             "processing": "2026-12-28T21:51:52.376Z"
+                     *           },
+                     *           "files": [
+                     *             {
+                     *               "name": "2025/factura.xml",
+                     *               "kind": "xml",
+                     *               "size": 8125,
+                     *               "sha256": "12ba29a2891cb9081598b1bc60fbdedd40383da9681762ea8c3181a7ad30b9db",
+                     *               "ignored_entries": 0
+                     *             },
+                     *             {
+                     *               "name": "notas.txt",
+                     *               "kind": "keys",
+                     *               "size": 12,
+                     *               "sha256": "1a8836d5c47fec79bf8db4246b85bb8eecf520032393ecc764646c6395946ad3",
+                     *               "ignored_entries": 0
+                     *             }
+                     *           ],
+                     *           "counts": {
+                     *             "found": 1,
+                     *             "pending": 0,
+                     *             "imported": 1,
+                     *             "duplicate": 0,
+                     *             "received": 0,
+                     *             "skipped": 0,
+                     *             "failed": 0
+                     *           },
+                     *           "verification": {
+                     *             "sri": 0,
+                     *             "listed": 0,
+                     *             "signature": 1,
+                     *             "unconfirmed": 0
+                     *           },
+                     *           "currency": "USD",
+                     *           "sales_total": "285.00",
+                     *           "upgraded": {
+                     *             "signature": 0,
+                     *             "unconfirmed": 0
+                     *           },
+                     *           "numbering": [
+                     *             {
+                     *               "series_id": "01a2bea3-7051-726a-a417-249a2174f75a",
+                     *               "type": "invoice",
+                     *               "establishment": "001",
+                     *               "emission_point": "001",
+                     *               "highest_imported": 100,
+                     *               "highest_reserved": 0,
+                     *               "next_number": 101,
+                     *               "active": true,
+                     *               "created": false
+                     *             }
+                     *           ],
+                     *           "failure": null,
+                     *           "created_at": "2026-12-28T21:51:52.047Z",
+                     *           "updated_at": "2026-12-28T21:51:52.596Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportList"];
                 };
             };
@@ -28397,6 +33965,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28409,10 +33987,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateImport: {
@@ -28428,6 +34022,16 @@ export interface operations {
         requestBody?: {
             content: {
                 "multipart/form-data": components["schemas"]["CreateImport"];
+                /**
+                 * @example {
+                 *       "files": [
+                 *         {
+                 *           "name": "factura.xml",
+                 *           "content_base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48YXV0b3JpemFjaW9uPjxlc3RhZG8+QVVUT1JJWkFETzwvZXN0YWRvPjxudW1lcm9BdXRvcml6YWNpb24+MTYwNjIwMjUwMTE3OTIxNDY3MzkwMDExMDAxMDAxMDAwMDAwMDA2ODUxMTQ5ODIxMjwvbnVtZXJvQXV0b3JpemFjaW9uPjxmZWNoYUF1dG9yaXphY2lvbj4yMDI1LTA2LTE2VDEyOjAwOjAwLTA1OjAwPC9mZWNoYUF1dG9yaXphY2lvbj48YW1iaWVudGU+UFJVRUJBUzwvYW1iaWVudGU+PGNvbXByb2JhbnRlPjwhW0NEQVRBWzw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9InV0Zi04Ij8+PGZhY3R1cmEgaWQ9ImNvbXByb2JhbnRlIiB2ZXJzaW9uPSIyLjEuMCI+PGluZm9UcmlidXRhcmlhPjxhbWJpZW50ZT4xPC9hbWJpZW50ZT48dGlwb0VtaXNpb24+MTwvdGlwb0VtaXNpb24+PHJhem9uU29jaWFsPkFORElOQSBDT01FUkNJQUwgKDIwMjQpIFMuQS48L3Jhem9uU29jaWFsPjxub21icmVDb21lcmNpYWw+QW5kaW5hPC9ub21icmVDb21lcmNpYWw+PHJ1Yz4xNzkyMTQ2NzM5MDAxPC9ydWM+PGNsYXZlQWNjZXNvPjE2MDYyMDI1MDExNzkyMTQ2NzM5MDAxMTAwMTAwMTAwMDAwMDAwNjg1MTE0OTgyMTI8L2NsYXZlQWNjZXNvPjxjb2REb2M+MDE8L2NvZERvYz48ZXN0YWI+MDAxPC9lc3RhYj48cHRvRW1pPjAwMTwvcHRvRW1pPjxzZWN1ZW5jaWFsPjAwMDAwMDAwNjwvc2VjdWVuY2lhbD48ZGlyTWF0cml6PkF2LiBBbWF6b25hcyBOMzQtMTIwLCBRdWl0bzwvZGlyTWF0cml6PjwvaW5mb1RyaWJ1dGFyaWE+PGluZm9GYWN0dXJhPjxmZWNoYUVtaXNpb24+MTYvMDYvMjAyNTwvZmVjaGFFbWlzaW9uPjxkaXJFc3RhYmxlY2ltaWVudG8+QXYuIDYgZGUgRGljaWVtYnJlIE4yNC0xMCwgUXVpdG88L2RpckVzdGFibGVjaW1pZW50bz48b2JsaWdhZG9Db250YWJpbGlkYWQ+U0k8L29ibGlnYWRvQ29udGFiaWxpZGFkPjx0aXBvSWRlbnRpZmljYWNpb25Db21wcmFkb3I+MDQ8L3RpcG9JZGVudGlmaWNhY2lvbkNvbXByYWRvcj48cmF6b25Tb2NpYWxDb21wcmFkb3I+RkVSUkVURVLDjUEgRUwgU09MIFMuQS48L3Jhem9uU29jaWFsQ29tcHJhZG9yPjxpZGVudGlmaWNhY2lvbkNvbXByYWRvcj4xNzkwMDEyMzQ1MDAxPC9pZGVudGlmaWNhY2lvbkNvbXByYWRvcj48ZGlyZWNjaW9uQ29tcHJhZG9yPkF2LiAxMCBkZSBBZ29zdG8gTjIxLTQ0LCBRdWl0bzwvZGlyZWNjaW9uQ29tcHJhZG9yPjx0b3RhbFNpbkltcHVlc3Rvcz4yNDkuMDA8L3RvdGFsU2luSW1wdWVzdG9zPjx0b3RhbERlc2N1ZW50bz4wLjAwPC90b3RhbERlc2N1ZW50bz48dG90YWxDb25JbXB1ZXN0b3M+PHRvdGFsSW1wdWVzdG8+PGNvZGlnbz4yPC9jb2RpZ28+PGNvZGlnb1BvcmNlbnRhamU+NDwvY29kaWdvUG9yY2VudGFqZT48YmFzZUltcG9uaWJsZT4yNDAuMDA8L2Jhc2VJbXBvbmlibGU+PHRhcmlmYT4xNS4wMDwvdGFyaWZhPjx2YWxvcj4zNi4wMDwvdmFsb3I+PC90b3RhbEltcHVlc3RvPjx0b3RhbEltcHVlc3RvPjxjb2RpZ28+MjwvY29kaWdvPjxjb2RpZ29Qb3JjZW50YWplPjA8L2NvZGlnb1BvcmNlbnRhamU+PGJhc2VJbXBvbmlibGU+OS4wMDwvYmFzZUltcG9uaWJsZT48dGFyaWZhPjAuMDA8L3RhcmlmYT48dmFsb3I+MC4wMDwvdmFsb3I+PC90b3RhbEltcHVlc3RvPjwvdG90YWxDb25JbXB1ZXN0b3M+PHByb3BpbmE+MC4wMDwvcHJvcGluYT48aW1wb3J0ZVRvdGFsPjI4NS4wMDwvaW1wb3J0ZVRvdGFsPjxtb25lZGE+RE9MQVI8L21vbmVkYT48cGFnb3M+PHBhZ28+PGZvcm1hUGFnbz4xOTwvZm9ybWFQYWdvPjx0b3RhbD4yODUuMDA8L3RvdGFsPjxwbGF6bz4zMDwvcGxhem8+PHVuaWRhZFRpZW1wbz5kaWFzPC91bmlkYWRUaWVtcG8+PC9wYWdvPjwvcGFnb3M+PC9pbmZvRmFjdHVyYT48ZGV0YWxsZXM+PGRldGFsbGU+PGNvZGlnb1ByaW5jaXBhbD5TS1UtMTwvY29kaWdvUHJpbmNpcGFsPjxkZXNjcmlwY2lvbj5UYWxhZHJvIHBlcmN1dG9yPC9kZXNjcmlwY2lvbj48Y2FudGlkYWQ+MjwvY2FudGlkYWQ+PHByZWNpb1VuaXRhcmlvPjEyMDwvcHJlY2lvVW5pdGFyaW8+PGRlc2N1ZW50bz4wLjAwPC9kZXNjdWVudG8+PHByZWNpb1RvdGFsU2luSW1wdWVzdG8+MjQwLjAwPC9wcmVjaW9Ub3RhbFNpbkltcHVlc3RvPjxpbXB1ZXN0b3M+PGltcHVlc3RvPjxjb2RpZ28+MjwvY29kaWdvPjxjb2RpZ29Qb3JjZW50YWplPjQ8L2NvZGlnb1BvcmNlbnRhamU+PHRhcmlmYT4xNS4wMDwvdGFyaWZhPjxiYXNlSW1wb25pYmxlPjI0MC4wMDwvYmFzZUltcG9uaWJsZT48dmFsb3I+MzYuMDA8L3ZhbG9yPjwvaW1wdWVzdG8+PC9pbXB1ZXN0b3M+PC9kZXRhbGxlPjxkZXRhbGxlPjxjb2RpZ29QcmluY2lwYWw+U0tVLTE8L2NvZGlnb1ByaW5jaXBhbD48ZGVzY3JpcGNpb24+R3VhbnRlczwvZGVzY3JpcGNpb24+PGNhbnRpZGFkPjI8L2NhbnRpZGFkPjxwcmVjaW9Vbml0YXJpbz40LjU8L3ByZWNpb1VuaXRhcmlvPjxkZXNjdWVudG8+MC4wMDwvZGVzY3VlbnRvPjxwcmVjaW9Ub3RhbFNpbkltcHVlc3RvPjkuMDA8L3ByZWNpb1RvdGFsU2luSW1wdWVzdG8+PGltcHVlc3Rvcz48aW1wdWVzdG8+PGNvZGlnbz4yPC9jb2RpZ28+PGNvZGlnb1BvcmNlbnRhamU+MDwvY29kaWdvUG9yY2VudGFqZT48dGFyaWZhPjAuMDA8L3RhcmlmYT48YmFzZUltcG9uaWJsZT45LjAwPC9iYXNlSW1wb25pYmxlPjx2YWxvcj4wLjAwPC92YWxvcj48L2ltcHVlc3RvPjwvaW1wdWVzdG9zPjwvZGV0YWxsZT48L2RldGFsbGVzPjxpbmZvQWRpY2lvbmFsPjxjYW1wb0FkaWNpb25hbCBub21icmU9Ik9yZGVuIGRlIGNvbXByYSI+T0MtMTA0MTwvY2FtcG9BZGljaW9uYWw+PGNhbXBvQWRpY2lvbmFsIG5vbWJyZT0iRW1haWwiPmNvbXByYXNAZWxzb2wuZWM8L2NhbXBvQWRpY2lvbmFsPjxjYW1wb0FkaWNpb25hbCBub21icmU9IlJVQyBQcm92ZWVkb3IiPjE3OTEyMzQ1NjcwMDE8L2NhbXBvQWRpY2lvbmFsPjwvaW5mb0FkaWNpb25hbD48ZHM6U2lnbmF0dXJlIHhtbG5zOmRzPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwLzA5L3htbGRzaWcjIiBJZD0iU2lnbmF0dXJlLWQ0NDlhMWVhLWIxYTctNDA3MS04NjlmLTlmYWUwNTM2MTdkZSI+PGRzOlNpZ25lZEluZm8gSWQ9IlNpZ25lZEluZm8tZmJjNTBmYzAtZTRkZS00ZWMxLTgzZDAtYzYwZDhlYzExOGE3Ij48ZHM6Q2Fub25pY2FsaXphdGlvbk1ldGhvZCBBbGdvcml0aG09Imh0dHA6Ly93d3cudzMub3JnL1RSLzIwMDEvUkVDLXhtbC1jMTRuLTIwMDEwMzE1Ij48L2RzOkNhbm9uaWNhbGl6YXRpb25NZXRob2Q+PGRzOlNpZ25hdHVyZU1ldGhvZCBBbGdvcml0aG09Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvMDkveG1sZHNpZyNyc2Etc2hhMSI+PC9kczpTaWduYXR1cmVNZXRob2Q+PGRzOlJlZmVyZW5jZSBJZD0iRG9jdW1lbnRSZWYtMWE1Y2MyYjktZDFiYi00OTRiLTg0YTQtYWY0ZWY3NjJlODZlIiBVUkk9IiNjb21wcm9iYW50ZSI+PGRzOlRyYW5zZm9ybXM+PGRzOlRyYW5zZm9ybSBBbGdvcml0aG09Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvMDkveG1sZHNpZyNlbnZlbG9wZWQtc2lnbmF0dXJlIj48L2RzOlRyYW5zZm9ybT48L2RzOlRyYW5zZm9ybXM+PGRzOkRpZ2VzdE1ldGhvZCBBbGdvcml0aG09Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvMDkveG1sZHNpZyNzaGExIj48L2RzOkRpZ2VzdE1ldGhvZD48ZHM6RGlnZXN0VmFsdWU+QVE1eFE3eHVpVjg4QmxsYVc0SUtBbWhYNzFZPTwvZHM6RGlnZXN0VmFsdWU+PC9kczpSZWZlcmVuY2U+PGRzOlJlZmVyZW5jZSBJZD0iU2lnbmVkUHJvcGVydGllc1JlZi0yZjVhZDQ5ZS1mNTE1LTRhN2YtYjI4YS0xMThiZDZlMTUzODUiIFR5cGU9Imh0dHA6Ly91cmkuZXRzaS5vcmcvMDE5MDMjU2lnbmVkUHJvcGVydGllcyIgVVJJPSIjU2lnbmVkUHJvcGVydGllcy0yNDlhNjBkNC03ZjE4LTRjNzUtOGI3Ni1jNTQ5MjdhMjA0OTgiPjxkczpEaWdlc3RNZXRob2QgQWxnb3JpdGhtPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwLzA5L3htbGRzaWcjc2hhMSI+PC9kczpEaWdlc3RNZXRob2Q+PGRzOkRpZ2VzdFZhbHVlPnBHMWJzMmlpSWIrZ1dQT0pwemF4RzkzYjZmdz08L2RzOkRpZ2VzdFZhbHVlPjwvZHM6UmVmZXJlbmNlPjxkczpSZWZlcmVuY2UgSWQ9IkNlcnRpZmljYXRlUmVmLTdhOTA5MmVkLTJhNzYtNGM2Yy1iZTNkLTJhNTMwMTUwOWZjMCIgVVJJPSIjQ2VydGlmaWNhdGUtYWZjZTIxNmQtYTIxYy00ZjI3LWFmZTMtNTVmMjdlNjZkMmY4Ij48ZHM6RGlnZXN0TWV0aG9kIEFsZ29yaXRobT0iaHR0cDovL3d3dy53My5vcmcvMjAwMC8wOS94bWxkc2lnI3NoYTEiPjwvZHM6RGlnZXN0TWV0aG9kPjxkczpEaWdlc3RWYWx1ZT5WOG5UTDgxYnRNeTdZckJWMzFGWklzUEdkdzA9PC9kczpEaWdlc3RWYWx1ZT48L2RzOlJlZmVyZW5jZT48L2RzOlNpZ25lZEluZm8+PGRzOlNpZ25hdHVyZVZhbHVlIElkPSJTaWduYXR1cmVWYWx1ZS1mMTZkNDQ2MS1jNWQwLTQxMjQtOWE1Ni05Y2RlNjBlMTdkM2MiPlJPcUNmcEd6VEo3RHBEeDU1QTdxTGpDV2FUejlJUzA0L3B4Ny9WZXdRenA1TmtUSDh5NzJPVXJkSWtob3NYSTNUSVFGYVR2Z09EaG1uTUlFU0FQN2J1YkJ4UmRVYjVOcDNjeFB5MDdDYmNqZEJ5MWE2NUs4Z2E2N1JRNzFKNlBiSC9oNFozdm9LNlVqLzJ1RjdyMThTdkVBS3NPM0JoNWhDemtTWmlOS05rK1JCNU1PWGJ6TXpKNTVwYTdobVBaK1dHalo1Q29LUDF5bE1aVzMyOXlFR0lSS3FwM3ZBU014ci9LSXpxNHdwblNzdHRQRmF3L0V1K3NMallWaSs4SHFKeVlOcHBxSnlWMWhDeFc3SHZWTTY3ek9jV3ZxbmxpY2xoeHZpN2Yyb0g0RnQ4Sjl0VzYyTHhZRUk3TW9ySjRDU2h0bWpVNm1nZlRCajhRWkpYNk5rZz09PC9kczpTaWduYXR1cmVWYWx1ZT48ZHM6S2V5SW5mbyBJZD0iQ2VydGlmaWNhdGUtYWZjZTIxNmQtYTIxYy00ZjI3LWFmZTMtNTVmMjdlNjZkMmY4Ij48ZHM6WDUwOURhdGE+PGRzOlg1MDlDZXJ0aWZpY2F0ZT5NSUlEdERDQ0FweWdBd0lCQWdJUVdXQ3p0dVVUOGptS3hUK3VYeVNJdWpBTkJna3Foa2lHOXcwQkFRc0ZBRENCbVRFTE1Ba0dBMVVFQmhNQ1JVTXhIVEFiQmdOVkJBb1RGRk5GUTFWU1NWUlpJRVJCVkVFZ1V5NUJMaUF5TVRBd0xnWURWUVFMRXlkRlRsUkpSRUZFSUVSRklFTkZVbFJKUmtsRFFVTkpUMDRnUkVVZ1NVNUdUMUpOUVVOSlQwNHhPVEEzQmdOVkJBTVRNRUZWVkU5U1NVUkJSQ0JFUlNCRFJWSlVTVVpKUTBGRFNVOU9JRk5WUWtOQkxUSWdVMFZEVlZKSlZGa2dSRUZVUVRBZUZ3MHlOakV5TWpneU1UVXhOVEphRncweU9ERXlNamN5TVRVeE5USmFNRzh4RHpBTkJnTlZCQU1UQmtoUFRFUkZVakV3TUM0R0ExVUVDeE1uUlU1VVNVUkJSQ0JFUlNCRFJWSlVTVVpKUTBGRFNVOU9JRVJGSUVsT1JrOVNUVUZEU1U5T01SMHdHd1lEVlFRS0V4UlRSVU5WVWtsVVdTQkVRVlJCSUZNdVFTNGdNakVMTUFrR0ExVUVCaE1DUlVNd2dnRWlNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUJEd0F3Z2dFS0FvSUJBUURIMkUrU3NPbjBLdGgxR25hLzljVUpRT3pkUTFCTkwwWTNyL0k3bUFxTDJMWmplR1BjUDUwcVNEczRLMnp3SjRoaStGbUEwQTBydTFoVHM0akpRWGtUdlBnSk02ZFprTVpPVWMvdUhwZzMrdFJuZ0FsdDJ1dHNzeWJWUDRTZzAwbFdpcUtKQU5uSnh2NjNiZWVUZGlaRE9EaFlHSDRScHlhTVF1VzNLSmp6Uk1yWnNWd082Q2wxSSszZ2ViNnhNcGtSd3B1WWpSZERCQUlFYkpDTUtWaDMySzl2NlB4TUpyYVJ6alpybkthejhNS2NlUHNSVXczY0QwR2MrNmJqTk9JRHdFNkR0SHZSZmJOWE1Vdi9yVjhSMStoNDlIWE1TV3h1emZFTE5lS056Mk41aTRyREhCNWpiaUVGSUhpcGFjWXBRaWFpY2JTM05CbDhHdk5qcmpBUEFnTUJBQUdqSVRBZk1CMEdDaXNHQVFRQmdxWnlBd3NFRHd3Tk1UYzVNakUwTmpjek9UQXdNVEFOQmdrcWhraUc5dzBCQVFzRkFBT0NBUUVBUmUzSXJLZUErcHBnLy9PMk1tTGFMcVlLaFdjQlNWMmpSMFUwQnc1UDBMR0xLUGdaT0MxalAxeXY4NUVnS1gzOS90ZmFBRE1ZL0MzY1hqbHBQeEx6cmkyVUc1WE5uU0RWOHZadXdqUUx4Z2Z6TjdFMmhJNWgxTkdLVndjTTBPMUEzYmU0RnF0QkEzM0VWNGdkUTB3SE5MQjdoRHRZb3RBMmJtUGkxWkpoWDZMa0QvMHo4UG50ZVZsRC9CR2RnWHM5MDVYUyt4L2lNL0F5T28xaWlLOFJuZDJES0d2K0VWbi9Oa0ZiRHp3U0ZMM3N6UzJZaStsbWU4VWZ5bjVvbURaWWZEZWdIUS96VGp2R04zQ0RqZkJoR2thZGJWMzFsRGRuelB3bE93L0lrWFEyOGdQSTVEakd4SVJ4a21SZDB0dzBHODhHRGdobkpuV0kvK1hhNEZTV2t3PT08L2RzOlg1MDlDZXJ0aWZpY2F0ZT48L2RzOlg1MDlEYXRhPjxkczpLZXlWYWx1ZT48ZHM6UlNBS2V5VmFsdWU+PGRzOk1vZHVsdXM+eDloUGtyRHA5Q3JZZFJwMnYvWEZDVURzM1VOUVRTOUdONi95TzVnS2k5aTJZM2hqM0QrZEtrZzdPQ3RzOENlSVl2aFpnTkFOSzd0WVU3T0l5VUY1RTd6NENUT25XWkRHVGxIUDdoNllOL3JVWjRBSmJkcnJiTE1tMVQrRW9OTkpWb3FpaVFEWnljYit0MjNuazNZbVF6ZzRXQmgrRWFjbWpFTGx0eWlZODBUSzJiRmNEdWdwZFNQdDRIbStzVEtaRWNLYm1JMFhRd1FDQkd5UWpDbFlkOWl2YitqOFRDYTJrYzQyYTV5bXMvRENuSGo3RVZNTjNBOUJuUHVtNHpUaUE4Qk9nN1I3MFgyelZ6RkwvNjFmRWRmb2VQUjF6RWxzYnMzeEN6WGlqYzlqZVl1S3d4d2VZMjRoQlNCNHFXbkdLVUltb25HMHR6UVpmQnJ6WTY0d0R3PT08L2RzOk1vZHVsdXM+PGRzOkV4cG9uZW50PkFRQUI8L2RzOkV4cG9uZW50PjwvZHM6UlNBS2V5VmFsdWU+PC9kczpLZXlWYWx1ZT48L2RzOktleUluZm8+PGRzOk9iamVjdCBJZD0iU2lnbmF0dXJlT2JqZWN0LWRiYzBlMDE5LTdlNmEtNGU3My05NjQ3LWI2Y2ZhYTI4YmJlMCI+PHhhZGVzOlF1YWxpZnlpbmdQcm9wZXJ0aWVzIHhtbG5zOnhhZGVzPSJodHRwOi8vdXJpLmV0c2kub3JnLzAxOTAzL3YxLjMuMiMiIFRhcmdldD0iI1NpZ25hdHVyZS1kNDQ5YTFlYS1iMWE3LTQwNzEtODY5Zi05ZmFlMDUzNjE3ZGUiPjx4YWRlczpTaWduZWRQcm9wZXJ0aWVzIElkPSJTaWduZWRQcm9wZXJ0aWVzLTI0OWE2MGQ0LTdmMTgtNGM3NS04Yjc2LWM1NDkyN2EyMDQ5OCI+PHhhZGVzOlNpZ25lZFNpZ25hdHVyZVByb3BlcnRpZXM+PHhhZGVzOlNpZ25pbmdUaW1lPjIwMjYtMTItMjhUMTY6NTE6NTQtMDU6MDA8L3hhZGVzOlNpZ25pbmdUaW1lPjx4YWRlczpTaWduaW5nQ2VydGlmaWNhdGU+PHhhZGVzOkNlcnQ+PHhhZGVzOkNlcnREaWdlc3Q+PGRzOkRpZ2VzdE1ldGhvZCBBbGdvcml0aG09Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvMDkveG1sZHNpZyNzaGExIj48L2RzOkRpZ2VzdE1ldGhvZD48ZHM6RGlnZXN0VmFsdWU+UFZKRmxGREovV1RrY3U0SS9wSExpODh0MGswPTwvZHM6RGlnZXN0VmFsdWU+PC94YWRlczpDZXJ0RGlnZXN0Pjx4YWRlczpJc3N1ZXJTZXJpYWw+PGRzOlg1MDlJc3N1ZXJOYW1lPkNOPUFVVE9SSURBRCBERSBDRVJUSUZJQ0FDSU9OIFNVQkNBLTIgU0VDVVJJVFkgREFUQSxPVT1FTlRJREFEIERFIENFUlRJRklDQUNJT04gREUgSU5GT1JNQUNJT04sTz1TRUNVUklUWSBEQVRBIFMuQS4gMixDPUVDPC9kczpYNTA5SXNzdWVyTmFtZT48ZHM6WDUwOVNlcmlhbE51bWJlcj4xMTg4MDMzOTcxNjUwMTc2NjgwOTk3MDY1MTg1MDkyMTQ1MzM4MTg8L2RzOlg1MDlTZXJpYWxOdW1iZXI+PC94YWRlczpJc3N1ZXJTZXJpYWw+PC94YWRlczpDZXJ0PjwveGFkZXM6U2lnbmluZ0NlcnRpZmljYXRlPjwveGFkZXM6U2lnbmVkU2lnbmF0dXJlUHJvcGVydGllcz48eGFkZXM6U2lnbmVkRGF0YU9iamVjdFByb3BlcnRpZXM+PHhhZGVzOkRhdGFPYmplY3RGb3JtYXQgT2JqZWN0UmVmZXJlbmNlPSIjRG9jdW1lbnRSZWYtMWE1Y2MyYjktZDFiYi00OTRiLTg0YTQtYWY0ZWY3NjJlODZlIj48eGFkZXM6RGVzY3JpcHRpb24+RmlybWEgZGlnaXRhbDwveGFkZXM6RGVzY3JpcHRpb24+PHhhZGVzOk1pbWVUeXBlPnRleHQveG1sPC94YWRlczpNaW1lVHlwZT48eGFkZXM6RW5jb2Rpbmc+VVRGLTg8L3hhZGVzOkVuY29kaW5nPjwveGFkZXM6RGF0YU9iamVjdEZvcm1hdD48L3hhZGVzOlNpZ25lZERhdGFPYmplY3RQcm9wZXJ0aWVzPjwveGFkZXM6U2lnbmVkUHJvcGVydGllcz48L3hhZGVzOlF1YWxpZnlpbmdQcm9wZXJ0aWVzPjwvZHM6T2JqZWN0PjwvZHM6U2lnbmF0dXJlPjwvZmFjdHVyYT5dXT48L2NvbXByb2JhbnRlPjxtZW5zYWplcz48L21lbnNhamVzPjwvYXV0b3JpemFjaW9uPg=="
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["CreateImportJson"];
             };
         };
@@ -28573,6 +34177,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28585,6 +34199,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28596,6 +34220,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "payload_too_large",
+                     *       "code": "import_request_too_large",
+                     *       "title": "The request is over  MB",
+                     *       "status": 413,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#import_request_too_large",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28607,10 +34241,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetImport: {
@@ -28619,7 +34269,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -28712,6 +34362,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28724,6 +34384,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "import_not_found",
+                     *       "title": "There is no import with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#import_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28735,10 +34405,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListImportItems: {
@@ -28764,7 +34450,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -28778,6 +34464,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-7139-7d76-965e-515e84d51e83",
+                     *           "object": "import_item",
+                     *           "import_id": "01a2bea3-70aa-758c-a4b1-6bc81ec52e2e",
+                     *           "file": "2025/factura.xml",
+                     *           "entry": null,
+                     *           "line": null,
+                     *           "access_key": "1606202501179214673900110010010000001007041542311",
+                     *           "type": "invoice",
+                     *           "number": "001-001-000000100",
+                     *           "issue_date": "2025-06-16",
+                     *           "result": "imported",
+                     *           "code": "signature_only",
+                     *           "message": "Imported with the authorization the file carries, which nobody signs. The SRI no longer answers for it, because it only remembers documents from the last two months or so, so we can't know whether it was annulled.",
+                     *           "params": {
+                     *             "reason": "window"
+                     *           },
+                     *           "verification": "signature",
+                     *           "document_id": "019779ae-fa80-71c5-9b4c-99e444c426b7",
+                     *           "received_code": null,
+                     *           "received_document": null,
+                     *           "created_at": "2026-12-28T21:51:52.117Z",
+                     *           "updated_at": "2026-12-28T21:51:52.568Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportItemList"];
                 };
             };
@@ -28789,6 +34508,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28801,6 +34530,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "import_not_found",
+                     *       "title": "There is no import with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#import_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28812,10 +34551,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCancelImport: {
@@ -28827,7 +34582,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -28841,6 +34596,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "01a2bea3-7a12-7691-81e1-f3d8b4f73a81",
+                     *       "object": "import",
+                     *       "country": "ec",
+                     *       "environment": "sandbox",
+                     *       "business_id": "01a2bea3-7af0-7050-ac21-86d66dcfa141",
+                     *       "status": "canceled",
+                     *       "status_transitions": {
+                     *         "queued": "2026-12-28T21:51:54.656Z",
+                     *         "canceled": "2026-12-28T21:51:54.691Z"
+                     *       },
+                     *       "files": [
+                     *         {
+                     *           "name": "f.xml",
+                     *           "kind": "xml",
+                     *           "size": 7789,
+                     *           "sha256": "feb3a3cd97a5f70bce730134833903344c4911b8fa2abe6c71c3ee906e3726d7",
+                     *           "ignored_entries": 0
+                     *         }
+                     *       ],
+                     *       "counts": {
+                     *         "found": 0,
+                     *         "pending": 0,
+                     *         "imported": 0,
+                     *         "duplicate": 0,
+                     *         "received": 0,
+                     *         "skipped": 0,
+                     *         "failed": 0
+                     *       },
+                     *       "verification": {
+                     *         "sri": 0,
+                     *         "listed": 0,
+                     *         "signature": 0,
+                     *         "unconfirmed": 0
+                     *       },
+                     *       "currency": "USD",
+                     *       "sales_total": "0.00",
+                     *       "upgraded": {
+                     *         "signature": 0,
+                     *         "unconfirmed": 0
+                     *       },
+                     *       "numbering": [],
+                     *       "failure": null,
+                     *       "created_at": "2026-12-28T21:51:54.393Z",
+                     *       "updated_at": "2026-12-28T21:51:54.691Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Import"];
                 };
             };
@@ -28852,6 +34655,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28864,6 +34677,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "import_not_found",
+                     *       "title": "There is no import with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#import_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28875,6 +34698,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28886,10 +34719,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListSriSyncRuns: {
@@ -28922,6 +34771,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "sri_sync_run",
+                     *           "id": "01a2bea3-5b10-730c-bf84-d9517a6fbd43",
+                     *           "business_id": "01a2bea3-58d4-71b7-a13d-abc9db829d58",
+                     *           "environment": "live",
+                     *           "from": "2026-12-28",
+                     *           "to": "2026-12-28",
+                     *           "status": "queued",
+                     *           "counts": null,
+                     *           "progress": {
+                     *             "completed_months": 0,
+                     *             "received_through": null,
+                     *             "total_months": 1
+                     *           },
+                     *           "triggered_by": {
+                     *             "type": "schedule",
+                     *             "id": null
+                     *           },
+                     *           "started_at": null,
+                     *           "finished_at": null,
+                     *           "created_at": "2026-12-28T21:51:46.447Z",
+                     *           "updated_at": "2026-12-28T21:51:46.447Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["SriSyncRunList"];
                 };
             };
@@ -28933,6 +34814,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28945,6 +34836,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -28956,10 +34857,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateSriSync: {
@@ -28992,6 +34909,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "sri_sync_run",
+                     *       "id": "019a0000-0000-7000-8000-000000000001",
+                     *       "business_id": "019a0000-0000-7000-8000-000000000002",
+                     *       "environment": "live",
+                     *       "from": "2026-10-01",
+                     *       "to": "2026-10-15",
+                     *       "status": "queued",
+                     *       "counts": null,
+                     *       "progress": {
+                     *         "completed_months": 0,
+                     *         "total_months": 1,
+                     *         "received_through": null
+                     *       },
+                     *       "triggered_by": {
+                     *         "type": "api_key",
+                     *         "id": "019a0000-0000-7000-8000-000000000003"
+                     *       },
+                     *       "started_at": null,
+                     *       "finished_at": null,
+                     *       "created_at": "2026-10-16T07:20:00.000Z",
+                     *       "updated_at": "2026-10-16T07:20:00.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SriSyncRun"];
                 };
             };
@@ -29004,6 +34946,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29015,6 +34967,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "key_not_permitted",
+                     *       "code": "key_permission_insufficient",
+                     *       "title": "Your key doesn't have the permission for this",
+                     *       "status": 403,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#key_permission_insufficient",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29026,6 +34988,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29038,10 +35010,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetSriSyncRun: {
@@ -29050,7 +35038,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -29106,6 +35094,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29118,6 +35116,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "sri_sync_run_not_found",
+                     *       "title": "There is no SRI sync run with this id",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#sri_sync_run_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29129,6 +35137,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "test_keeps_no_received_documents",
+                     *       "title": "'test' keeps no received documents: it is where a business rehearses issuing.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#test_keeps_no_received_documents",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29140,10 +35158,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListDrafts: {
@@ -29178,6 +35212,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-5fa5-7b4d-b8f7-08ad05a064ae",
+                     *           "object": "draft",
+                     *           "type": "invoice",
+                     *           "business_id": "01a2bea3-58d4-71b7-a13d-abc9db829d58",
+                     *           "environment": "live",
+                     *           "document": {
+                     *             "buyer": {
+                     *               "name": "Cliente 001",
+                     *               "email": "cliente@example.com",
+                     *               "identification": "2190001023001",
+                     *               "identification_type": "ruc"
+                     *             },
+                     *             "lines": [
+                     *               {
+                     *                 "code": "SKU-1",
+                     *                 "taxes": [
+                     *                   {
+                     *                     "rate": "iva_15",
+                     *                     "type": "iva"
+                     *                   }
+                     *                 ],
+                     *                 "quantity": "2",
+                     *                 "unit_price": "120.00",
+                     *                 "description": "Producto 2190001023001"
+                     *               },
+                     *               {
+                     *                 "code": "SKU-1",
+                     *                 "taxes": [
+                     *                   {
+                     *                     "rate": "iva_0",
+                     *                     "type": "iva"
+                     *                   }
+                     *                 ],
+                     *                 "quantity": "2",
+                     *                 "unit_price": "4.50",
+                     *                 "description": "Producto 2190001023001"
+                     *               }
+                     *             ],
+                     *             "payments": [
+                     *               {
+                     *                 "term": {
+                     *                   "unit": "days",
+                     *                   "length": 30
+                     *                 },
+                     *                 "method": "tarjeta_credito"
+                     *               }
+                     *             ],
+                     *             "collect_later": true,
+                     *             "establishment": "001",
+                     *             "emission_point": "001",
+                     *             "additional_info": [
+                     *               {
+                     *                 "name": "Orden de compra",
+                     *                 "value": "OC-1041"
+                     *               }
+                     *             ]
+                     *           },
+                     *           "source": "composer",
+                     *           "created_at": "2026-12-28T21:51:47.620Z",
+                     *           "updated_at": "2026-12-28T21:51:47.620Z",
+                     *           "collection_device_id": null,
+                     *           "handoff": null
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["DraftList"];
                 };
             };
@@ -29189,6 +35296,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29201,10 +35318,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateDraft: {
@@ -29294,6 +35427,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29308,10 +35451,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetDraft: {
@@ -29320,7 +35479,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -29373,6 +35532,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29385,6 +35554,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "draft_not_found",
+                     *       "title": "There is no draft with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29396,10 +35575,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDeleteDraft: {
@@ -29411,7 +35606,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -29434,6 +35629,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29446,6 +35651,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "draft_not_found",
+                     *       "title": "There is no draft with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29457,6 +35672,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "draft_changed",
+                     *       "title": "The draft has changed. Read the latest version before editing it.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_changed",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29468,10 +35693,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateDraft: {
@@ -29480,7 +35721,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -29532,6 +35773,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29544,6 +35795,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "draft_not_found",
+                     *       "title": "There is no draft with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29555,6 +35816,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "draft_changed",
+                     *       "title": "The draft has changed. Read the latest version before editing it.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_changed",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29567,10 +35838,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecIssueDraft: {
@@ -29587,7 +35874,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -29761,7 +36048,7 @@ export interface operations {
                      *       "quote_id": null
                      *     }
                      */
-                    "application/json": components["schemas"]["Invoice"] | components["schemas"]["CreditNote"] | components["schemas"]["DebitNote"] | components["schemas"]["Withholding"] | components["schemas"]["DeliveryNote"] | components["schemas"]["PurchaseSettlement"];
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description The API key is missing or invalid */
@@ -29772,6 +36059,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29783,6 +36080,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29795,6 +36102,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "draft_not_found",
+                     *       "title": "There is no draft with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29806,6 +36123,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29817,10 +36144,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecListQuotes: {
@@ -29861,6 +36204,381 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "01a2bea3-6b86-7f88-b5ec-ba98c712c027",
+                     *           "object": "quote",
+                     *           "country": "ec",
+                     *           "business_id": "01a2bea3-5676-7776-a338-bd41173607b0",
+                     *           "environment": "sandbox",
+                     *           "establishment": "002",
+                     *           "number": "PRO-000003",
+                     *           "status": "draft",
+                     *           "status_transitions": {
+                     *             "draft": "2026-12-28T21:51:50.622Z"
+                     *           },
+                     *           "issue_date": "2026-12-28",
+                     *           "valid_until": "2026-12-28",
+                     *           "currency": "USD",
+                     *           "total": "285.00",
+                     *           "counterparty": {
+                     *             "name": "FERRETERÍA EL SOL S.A.",
+                     *             "identification": "1790012345001"
+                     *           },
+                     *           "document": {
+                     *             "buyer": {
+                     *               "name": "FERRETERÍA EL SOL S.A.",
+                     *               "email": "compras@elsol.ec",
+                     *               "address": "Av. 10 de Agosto N21-44, Quito",
+                     *               "identification": "1790012345001",
+                     *               "identification_type": "ruc"
+                     *             },
+                     *             "lines": [
+                     *               {
+                     *                 "code": "SKU-1",
+                     *                 "taxes": [
+                     *                   {
+                     *                     "rate": "iva_15",
+                     *                     "type": "iva"
+                     *                   }
+                     *                 ],
+                     *                 "quantity": "2",
+                     *                 "unit_price": "120.00",
+                     *                 "description": "Taladro percutor"
+                     *               },
+                     *               {
+                     *                 "code": "SKU-1",
+                     *                 "taxes": [
+                     *                   {
+                     *                     "rate": "iva_0",
+                     *                     "type": "iva"
+                     *                   }
+                     *                 ],
+                     *                 "quantity": "2",
+                     *                 "unit_price": "4.50",
+                     *                 "description": "Guantes"
+                     *               }
+                     *             ],
+                     *             "payments": [
+                     *               {
+                     *                 "term": {
+                     *                   "unit": "days",
+                     *                   "length": 30
+                     *                 },
+                     *                 "method": "tarjeta_credito"
+                     *               }
+                     *             ],
+                     *             "additional_info": [
+                     *               {
+                     *                 "name": "Orden de compra",
+                     *                 "value": "OC-1041"
+                     *               }
+                     *             ]
+                     *           },
+                     *           "calculation": {
+                     *             "ice": "0.00",
+                     *             "iva": "36.00",
+                     *             "tip": "0.00",
+                     *             "buyer": {
+                     *               "name": "FERRETERÍA EL SOL S.A.",
+                     *               "email": "compras@elsol.ec",
+                     *               "address": "Av. 10 de Agosto N21-44, Quito",
+                     *               "identification": "1790012345001",
+                     *               "identification_type": "ruc"
+                     *             },
+                     *             "lines": [
+                     *               {
+                     *                 "net": "240.00",
+                     *                 "code": "SKU-1",
+                     *                 "unit": null,
+                     *                 "taxes": [
+                     *                   {
+                     *                     "base": "240.00",
+                     *                     "rate": "iva_15",
+                     *                     "type": "iva",
+                     *                     "value": "36.00"
+                     *                   }
+                     *                 ],
+                     *                 "discount": "0.00",
+                     *                 "quantity": "2",
+                     *                 "unit_price": "120",
+                     *                 "description": "Taladro percutor",
+                     *                 "auxiliary_code": null,
+                     *                 "additional_info": [],
+                     *                 "unsubsidized_price": null
+                     *               },
+                     *               {
+                     *                 "net": "9.00",
+                     *                 "code": "SKU-1",
+                     *                 "unit": null,
+                     *                 "taxes": [
+                     *                   {
+                     *                     "base": "9.00",
+                     *                     "rate": "iva_0",
+                     *                     "type": "iva",
+                     *                     "value": "0.00"
+                     *                   }
+                     *                 ],
+                     *                 "discount": "0.00",
+                     *                 "quantity": "2",
+                     *                 "unit_price": "4.5",
+                     *                 "description": "Guantes",
+                     *                 "auxiliary_code": null,
+                     *                 "additional_info": [],
+                     *                 "unsubsidized_price": null
+                     *               }
+                     *             ],
+                     *             "plate": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "240.00",
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva",
+                     *                 "value": "36.00",
+                     *                 "refund": null,
+                     *                 "additional_discount": null
+                     *               },
+                     *               {
+                     *                 "base": "9.00",
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva",
+                     *                 "value": "0.00",
+                     *                 "refund": null,
+                     *                 "additional_discount": null
+                     *               }
+                     *             ],
+                     *             "total": "285.00",
+                     *             "export": null,
+                     *             "irbpnr": "0.00",
+                     *             "subsidy": null,
+                     *             "discount": "0.00",
+                     *             "payments": [
+                     *               {
+                     *                 "term": {
+                     *                   "unit": "days",
+                     *                   "length": 30
+                     *                 },
+                     *                 "amount": "285.00",
+                     *                 "method": "tarjeta_credito"
+                     *               }
+                     *             ],
+                     *             "subtotal": "249.00",
+                     *             "issue_date": "2026-12-28",
+                     *             "negotiable": null,
+                     *             "withheld_iva": null,
+                     *             "withholdings": [],
+                     *             "compensations": [],
+                     *             "reimbursement": null,
+                     *             "fiscal_machine": null,
+                     *             "withheld_renta": null,
+                     *             "additional_info": [
+                     *               {
+                     *                 "name": "Orden de compra",
+                     *                 "value": "OC-1041"
+                     *               }
+                     *             ],
+                     *             "third_party_charges": [],
+                     *             "delivery_note_number": null,
+                     *             "substitute_delivery_note": null
+                     *           },
+                     *           "metadata": {},
+                     *           "pdf_ready": false,
+                     *           "sent_to": null,
+                     *           "invoice": null,
+                     *           "created_at": "2026-12-28T21:51:50.622Z",
+                     *           "updated_at": "2026-12-28T21:51:50.622Z"
+                     *         },
+                     *         {
+                     *           "id": "01a2bea3-6b5e-7ae1-a717-f66d8b898737",
+                     *           "object": "quote",
+                     *           "country": "ec",
+                     *           "business_id": "01a2bea3-5676-7776-a338-bd41173607b0",
+                     *           "environment": "sandbox",
+                     *           "establishment": null,
+                     *           "number": "PRO-000001",
+                     *           "status": "draft",
+                     *           "status_transitions": {
+                     *             "draft": "2026-12-28T21:51:50.619Z"
+                     *           },
+                     *           "issue_date": "2026-12-28",
+                     *           "valid_until": "2026-12-28",
+                     *           "currency": "USD",
+                     *           "total": "285.00",
+                     *           "counterparty": {
+                     *             "name": "FERRETERÍA EL SOL S.A.",
+                     *             "identification": "1790012345001"
+                     *           },
+                     *           "document": {
+                     *             "buyer": {
+                     *               "name": "FERRETERÍA EL SOL S.A.",
+                     *               "email": "compras@elsol.ec",
+                     *               "address": "Av. 10 de Agosto N21-44, Quito",
+                     *               "identification": "1790012345001",
+                     *               "identification_type": "ruc"
+                     *             },
+                     *             "lines": [
+                     *               {
+                     *                 "code": "SKU-1",
+                     *                 "taxes": [
+                     *                   {
+                     *                     "rate": "iva_15",
+                     *                     "type": "iva"
+                     *                   }
+                     *                 ],
+                     *                 "quantity": "2",
+                     *                 "unit_price": "120.00",
+                     *                 "description": "Taladro percutor"
+                     *               },
+                     *               {
+                     *                 "code": "SKU-1",
+                     *                 "taxes": [
+                     *                   {
+                     *                     "rate": "iva_0",
+                     *                     "type": "iva"
+                     *                   }
+                     *                 ],
+                     *                 "quantity": "2",
+                     *                 "unit_price": "4.50",
+                     *                 "description": "Guantes"
+                     *               }
+                     *             ],
+                     *             "payments": [
+                     *               {
+                     *                 "term": {
+                     *                   "unit": "days",
+                     *                   "length": 30
+                     *                 },
+                     *                 "method": "tarjeta_credito"
+                     *               }
+                     *             ],
+                     *             "additional_info": [
+                     *               {
+                     *                 "name": "Orden de compra",
+                     *                 "value": "OC-1041"
+                     *               }
+                     *             ]
+                     *           },
+                     *           "calculation": {
+                     *             "ice": "0.00",
+                     *             "iva": "36.00",
+                     *             "tip": "0.00",
+                     *             "buyer": {
+                     *               "name": "FERRETERÍA EL SOL S.A.",
+                     *               "email": "compras@elsol.ec",
+                     *               "address": "Av. 10 de Agosto N21-44, Quito",
+                     *               "identification": "1790012345001",
+                     *               "identification_type": "ruc"
+                     *             },
+                     *             "lines": [
+                     *               {
+                     *                 "net": "240.00",
+                     *                 "code": "SKU-1",
+                     *                 "unit": null,
+                     *                 "taxes": [
+                     *                   {
+                     *                     "base": "240.00",
+                     *                     "rate": "iva_15",
+                     *                     "type": "iva",
+                     *                     "value": "36.00"
+                     *                   }
+                     *                 ],
+                     *                 "discount": "0.00",
+                     *                 "quantity": "2",
+                     *                 "unit_price": "120",
+                     *                 "description": "Taladro percutor",
+                     *                 "auxiliary_code": null,
+                     *                 "additional_info": [],
+                     *                 "unsubsidized_price": null
+                     *               },
+                     *               {
+                     *                 "net": "9.00",
+                     *                 "code": "SKU-1",
+                     *                 "unit": null,
+                     *                 "taxes": [
+                     *                   {
+                     *                     "base": "9.00",
+                     *                     "rate": "iva_0",
+                     *                     "type": "iva",
+                     *                     "value": "0.00"
+                     *                   }
+                     *                 ],
+                     *                 "discount": "0.00",
+                     *                 "quantity": "2",
+                     *                 "unit_price": "4.5",
+                     *                 "description": "Guantes",
+                     *                 "auxiliary_code": null,
+                     *                 "additional_info": [],
+                     *                 "unsubsidized_price": null
+                     *               }
+                     *             ],
+                     *             "plate": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "240.00",
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva",
+                     *                 "value": "36.00",
+                     *                 "refund": null,
+                     *                 "additional_discount": null
+                     *               },
+                     *               {
+                     *                 "base": "9.00",
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva",
+                     *                 "value": "0.00",
+                     *                 "refund": null,
+                     *                 "additional_discount": null
+                     *               }
+                     *             ],
+                     *             "total": "285.00",
+                     *             "export": null,
+                     *             "irbpnr": "0.00",
+                     *             "subsidy": null,
+                     *             "discount": "0.00",
+                     *             "payments": [
+                     *               {
+                     *                 "term": {
+                     *                   "unit": "days",
+                     *                   "length": 30
+                     *                 },
+                     *                 "amount": "285.00",
+                     *                 "method": "tarjeta_credito"
+                     *               }
+                     *             ],
+                     *             "subtotal": "249.00",
+                     *             "issue_date": "2026-12-28",
+                     *             "negotiable": null,
+                     *             "withheld_iva": null,
+                     *             "withholdings": [],
+                     *             "compensations": [],
+                     *             "reimbursement": null,
+                     *             "fiscal_machine": null,
+                     *             "withheld_renta": null,
+                     *             "additional_info": [
+                     *               {
+                     *                 "name": "Orden de compra",
+                     *                 "value": "OC-1041"
+                     *               }
+                     *             ],
+                     *             "third_party_charges": [],
+                     *             "delivery_note_number": null,
+                     *             "substitute_delivery_note": null
+                     *           },
+                     *           "metadata": {},
+                     *           "pdf_ready": false,
+                     *           "sent_to": null,
+                     *           "invoice": null,
+                     *           "created_at": "2026-12-28T21:51:50.619Z",
+                     *           "updated_at": "2026-12-28T21:51:50.619Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "prev_cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["QuoteList"];
                 };
             };
@@ -29872,6 +36590,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -29884,10 +36612,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecCreateQuote: {
@@ -30168,6 +36912,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30182,10 +36936,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecGetQuote: {
@@ -30194,7 +36964,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -30404,6 +37174,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30416,6 +37196,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "quote_not_found",
+                     *       "title": "There is no quote with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30427,10 +37217,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDeleteQuote: {
@@ -30439,7 +37245,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -30462,6 +37268,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30474,6 +37290,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "quote_not_found",
+                     *       "title": "There is no quote with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30485,6 +37311,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "quote_edit_not_allowed",
+                     *       "title": "Only a draft can be changed or deleted. Duplicate it to start another.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_edit_not_allowed",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30496,10 +37332,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecUpdateQuote: {
@@ -30508,7 +37360,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -30734,6 +37586,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30746,6 +37608,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "quote_not_found",
+                     *       "title": "There is no quote with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30757,6 +37629,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "quote_edit_not_allowed",
+                     *       "title": "Only a draft can be changed or deleted. Duplicate it to start another.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_edit_not_allowed",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30769,10 +37651,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecSendQuote: {
@@ -30784,7 +37682,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -30809,6 +37707,192 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "01a21860-8db7-774f-9bdc-d372563d4853",
+                     *       "object": "quote",
+                     *       "country": "ec",
+                     *       "business_id": "01a21860-8d85-7186-bfde-c3815cb94ef6",
+                     *       "environment": "sandbox",
+                     *       "establishment": null,
+                     *       "number": "PRO-000002",
+                     *       "status": "sent",
+                     *       "status_transitions": {
+                     *         "draft": "2026-11-26T15:01:50.645Z",
+                     *         "sent": "2026-11-26T15:01:50.667Z"
+                     *       },
+                     *       "issue_date": "2026-11-26",
+                     *       "valid_until": "2026-12-11",
+                     *       "currency": "USD",
+                     *       "total": "285.00",
+                     *       "counterparty": {
+                     *         "name": "FERRETERÍA EL SOL S.A.",
+                     *         "identification": "1790012345001"
+                     *       },
+                     *       "document": {
+                     *         "buyer": {
+                     *           "name": "FERRETERÍA EL SOL S.A.",
+                     *           "email": "compras@elsol.ec",
+                     *           "address": "Av. 10 de Agosto N21-44, Quito",
+                     *           "identification": "1790012345001",
+                     *           "identification_type": "ruc"
+                     *         },
+                     *         "lines": [
+                     *           {
+                     *             "code": "SKU-1",
+                     *             "taxes": [
+                     *               {
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva"
+                     *               }
+                     *             ],
+                     *             "quantity": "2",
+                     *             "unit_price": "120.00",
+                     *             "description": "Taladro percutor"
+                     *           },
+                     *           {
+                     *             "code": "SKU-1",
+                     *             "taxes": [
+                     *               {
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva"
+                     *               }
+                     *             ],
+                     *             "quantity": "2",
+                     *             "unit_price": "4.50",
+                     *             "description": "Guantes"
+                     *           }
+                     *         ],
+                     *         "payments": [
+                     *           {
+                     *             "term": {
+                     *               "unit": "days",
+                     *               "length": 30
+                     *             },
+                     *             "method": "tarjeta_credito"
+                     *           }
+                     *         ],
+                     *         "additional_info": [
+                     *           {
+                     *             "name": "Orden de compra",
+                     *             "value": "OC-1041"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "calculation": {
+                     *         "ice": "0.00",
+                     *         "iva": "36.00",
+                     *         "tip": "0.00",
+                     *         "buyer": {
+                     *           "name": "FERRETERÍA EL SOL S.A.",
+                     *           "email": "compras@elsol.ec",
+                     *           "address": "Av. 10 de Agosto N21-44, Quito",
+                     *           "identification": "1790012345001",
+                     *           "identification_type": "ruc"
+                     *         },
+                     *         "lines": [
+                     *           {
+                     *             "net": "240.00",
+                     *             "code": "SKU-1",
+                     *             "unit": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "240.00",
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva",
+                     *                 "value": "36.00"
+                     *               }
+                     *             ],
+                     *             "discount": "0.00",
+                     *             "quantity": "2",
+                     *             "unit_price": "120",
+                     *             "description": "Taladro percutor",
+                     *             "auxiliary_code": null,
+                     *             "additional_info": [],
+                     *             "unsubsidized_price": null
+                     *           },
+                     *           {
+                     *             "net": "9.00",
+                     *             "code": "SKU-1",
+                     *             "unit": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "9.00",
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva",
+                     *                 "value": "0.00"
+                     *               }
+                     *             ],
+                     *             "discount": "0.00",
+                     *             "quantity": "2",
+                     *             "unit_price": "4.5",
+                     *             "description": "Guantes",
+                     *             "auxiliary_code": null,
+                     *             "additional_info": [],
+                     *             "unsubsidized_price": null
+                     *           }
+                     *         ],
+                     *         "plate": null,
+                     *         "taxes": [
+                     *           {
+                     *             "base": "240.00",
+                     *             "rate": "iva_15",
+                     *             "type": "iva",
+                     *             "value": "36.00",
+                     *             "refund": null,
+                     *             "additional_discount": null
+                     *           },
+                     *           {
+                     *             "base": "9.00",
+                     *             "rate": "iva_0",
+                     *             "type": "iva",
+                     *             "value": "0.00",
+                     *             "refund": null,
+                     *             "additional_discount": null
+                     *           }
+                     *         ],
+                     *         "total": "285.00",
+                     *         "export": null,
+                     *         "irbpnr": "0.00",
+                     *         "subsidy": null,
+                     *         "discount": "0.00",
+                     *         "payments": [
+                     *           {
+                     *             "term": {
+                     *               "unit": "days",
+                     *               "length": 30
+                     *             },
+                     *             "amount": "285.00",
+                     *             "method": "tarjeta_credito"
+                     *           }
+                     *         ],
+                     *         "subtotal": "249.00",
+                     *         "issue_date": "2026-11-26",
+                     *         "negotiable": null,
+                     *         "withheld_iva": null,
+                     *         "withholdings": [],
+                     *         "compensations": [],
+                     *         "reimbursement": null,
+                     *         "fiscal_machine": null,
+                     *         "withheld_renta": null,
+                     *         "additional_info": [
+                     *           {
+                     *             "name": "Orden de compra",
+                     *             "value": "OC-1041"
+                     *           }
+                     *         ],
+                     *         "third_party_charges": [],
+                     *         "delivery_note_number": null,
+                     *         "substitute_delivery_note": null
+                     *       },
+                     *       "metadata": {},
+                     *       "pdf_ready": false,
+                     *       "sent_to": "cliente@example.com",
+                     *       "invoice": null,
+                     *       "created_at": "2026-11-26T15:01:50.645Z",
+                     *       "updated_at": "2026-11-26T15:01:50.667Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Quote"];
                 };
             };
@@ -30821,6 +37905,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30833,6 +37927,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "quote_not_found",
+                     *       "title": "There is no quote with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30844,6 +37948,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30856,10 +37970,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecAcceptQuote: {
@@ -30871,7 +38001,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -30885,6 +38015,195 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "01a2bea3-7843-7056-a5fc-42fc68bf6198",
+                     *       "object": "quote",
+                     *       "country": "ec",
+                     *       "business_id": "01a2bea3-78db-758e-b693-941449854c09",
+                     *       "environment": "sandbox",
+                     *       "establishment": null,
+                     *       "number": "PRO-000001",
+                     *       "status": "accepted",
+                     *       "status_transitions": {
+                     *         "draft": "2026-12-28T21:51:53.913Z",
+                     *         "sent": "2026-12-28T21:51:54.045Z",
+                     *         "accepted": "2026-12-28T21:51:54.102Z"
+                     *       },
+                     *       "issue_date": "2026-12-28",
+                     *       "valid_until": "2027-01-03",
+                     *       "currency": "USD",
+                     *       "total": "285.00",
+                     *       "counterparty": {
+                     *         "name": "FERRETERÍA EL SOL S.A.",
+                     *         "identification": "1790012345001"
+                     *       },
+                     *       "document": {
+                     *         "buyer": {
+                     *           "name": "FERRETERÍA EL SOL S.A.",
+                     *           "email": "compras@elsol.ec",
+                     *           "address": "Av. 10 de Agosto N21-44, Quito",
+                     *           "identification": "1790012345001",
+                     *           "identification_type": "ruc"
+                     *         },
+                     *         "lines": [
+                     *           {
+                     *             "code": "SKU-1",
+                     *             "taxes": [
+                     *               {
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva"
+                     *               }
+                     *             ],
+                     *             "quantity": "2",
+                     *             "unit_price": "120.00",
+                     *             "description": "Taladro percutor"
+                     *           },
+                     *           {
+                     *             "code": "SKU-1",
+                     *             "taxes": [
+                     *               {
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva"
+                     *               }
+                     *             ],
+                     *             "quantity": "2",
+                     *             "unit_price": "4.50",
+                     *             "description": "Guantes"
+                     *           }
+                     *         ],
+                     *         "payments": [
+                     *           {
+                     *             "term": {
+                     *               "unit": "days",
+                     *               "length": 30
+                     *             },
+                     *             "method": "tarjeta_credito"
+                     *           }
+                     *         ],
+                     *         "additional_info": [
+                     *           {
+                     *             "name": "Orden de compra",
+                     *             "value": "OC-1041"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "calculation": {
+                     *         "ice": "0.00",
+                     *         "iva": "36.00",
+                     *         "tip": "0.00",
+                     *         "buyer": {
+                     *           "name": "FERRETERÍA EL SOL S.A.",
+                     *           "email": "compras@elsol.ec",
+                     *           "address": "Av. 10 de Agosto N21-44, Quito",
+                     *           "identification": "1790012345001",
+                     *           "identification_type": "ruc"
+                     *         },
+                     *         "lines": [
+                     *           {
+                     *             "net": "240.00",
+                     *             "code": "SKU-1",
+                     *             "unit": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "240.00",
+                     *                 "rate": "iva_15",
+                     *                 "type": "iva",
+                     *                 "value": "36.00"
+                     *               }
+                     *             ],
+                     *             "discount": "0.00",
+                     *             "quantity": "2",
+                     *             "unit_price": "120",
+                     *             "description": "Taladro percutor",
+                     *             "auxiliary_code": null,
+                     *             "additional_info": [],
+                     *             "unsubsidized_price": null
+                     *           },
+                     *           {
+                     *             "net": "9.00",
+                     *             "code": "SKU-1",
+                     *             "unit": null,
+                     *             "taxes": [
+                     *               {
+                     *                 "base": "9.00",
+                     *                 "rate": "iva_0",
+                     *                 "type": "iva",
+                     *                 "value": "0.00"
+                     *               }
+                     *             ],
+                     *             "discount": "0.00",
+                     *             "quantity": "2",
+                     *             "unit_price": "4.5",
+                     *             "description": "Guantes",
+                     *             "auxiliary_code": null,
+                     *             "additional_info": [],
+                     *             "unsubsidized_price": null
+                     *           }
+                     *         ],
+                     *         "plate": null,
+                     *         "taxes": [
+                     *           {
+                     *             "base": "240.00",
+                     *             "rate": "iva_15",
+                     *             "type": "iva",
+                     *             "value": "36.00",
+                     *             "refund": null,
+                     *             "additional_discount": null
+                     *           },
+                     *           {
+                     *             "base": "9.00",
+                     *             "rate": "iva_0",
+                     *             "type": "iva",
+                     *             "value": "0.00",
+                     *             "refund": null,
+                     *             "additional_discount": null
+                     *           }
+                     *         ],
+                     *         "total": "285.00",
+                     *         "export": null,
+                     *         "irbpnr": "0.00",
+                     *         "subsidy": null,
+                     *         "discount": "0.00",
+                     *         "payments": [
+                     *           {
+                     *             "term": {
+                     *               "unit": "days",
+                     *               "length": 30
+                     *             },
+                     *             "amount": "285.00",
+                     *             "method": "tarjeta_credito"
+                     *           }
+                     *         ],
+                     *         "subtotal": "249.00",
+                     *         "issue_date": "2026-12-28",
+                     *         "negotiable": null,
+                     *         "withheld_iva": null,
+                     *         "withholdings": [],
+                     *         "compensations": [],
+                     *         "reimbursement": null,
+                     *         "fiscal_machine": null,
+                     *         "withheld_renta": null,
+                     *         "additional_info": [
+                     *           {
+                     *             "name": "Orden de compra",
+                     *             "value": "OC-1041"
+                     *           }
+                     *         ],
+                     *         "third_party_charges": [],
+                     *         "delivery_note_number": null,
+                     *         "substitute_delivery_note": null
+                     *       },
+                     *       "metadata": {
+                     *         "crm_deal_id": "D-100"
+                     *       },
+                     *       "pdf_ready": false,
+                     *       "sent_to": "cliente-1@example.com",
+                     *       "invoice": null,
+                     *       "created_at": "2026-12-28T21:51:53.913Z",
+                     *       "updated_at": "2026-12-28T21:51:54.102Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Quote"];
                 };
             };
@@ -30896,6 +38215,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30908,6 +38237,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "quote_not_found",
+                     *       "title": "There is no quote with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30919,6 +38258,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -30930,10 +38279,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecConvertQuote: {
@@ -30947,7 +38312,7 @@ export interface operations {
             };
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -31144,6 +38509,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31155,6 +38530,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "plan_limit",
+                     *       "code": "plan_required",
+                     *       "title": "This business has no plan yet",
+                     *       "status": 402,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#plan_required",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31167,6 +38552,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "draft_not_found",
+                     *       "title": "There is no draft with this id.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#draft_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31178,6 +38573,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "idempotency_key_reused",
+                     *       "title": "This 'Idempotency-Key' was already used with a different request.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#idempotency_key_reused",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31190,10 +38595,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     ecDownloadQuotePdf: {
@@ -31202,7 +38623,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The resource UUID. */
-                id: components["parameters"]["Id"];
+                id: string;
             };
             cookie?: never;
         };
@@ -31227,6 +38648,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "unauthorized",
+                     *       "code": "api_key_invalid",
+                     *       "title": "The API key is missing or isn't valid",
+                     *       "status": 401,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#api_key_invalid",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31239,6 +38670,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "not_found",
+                     *       "code": "file_not_found",
+                     *       "title": "This file is no longer in storage.",
+                     *       "status": 404,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#file_not_found",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31250,6 +38691,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "conflict",
+                     *       "code": "quote_pdf_pending",
+                     *       "title": "The PDF of this quote's current version is being rendered. Try again in a few seconds.",
+                     *       "status": 409,
+                     *       "documentation_url": "https://docs.fiscalbase.io/reference/codes#quote_pdf_pending",
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -31261,10 +38712,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "invalid_request",
+                     *       "title": "The request is not valid",
+                     *       "status": 422,
+                     *       "errors": [
+                     *         {
+                     *           "path": "buyer.identification",
+                     *           "code": "invalid_format",
+                     *           "message": "Must be a valid Ecuadorian RUC or cedula"
+                     *         }
+                     *       ],
+                     *       "request_id": "req_01a2139e-a7b7-716b-af68-06ac47bac464"
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
 }
